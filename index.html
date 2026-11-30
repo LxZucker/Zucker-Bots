@@ -402,23 +402,37 @@ login.addEventListener("submit", async function(e) {
   message.textContent = "Entrando na sua conta...";
 
   try {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email: `${username}@login.zuckerbot.invalid`,
-      password: password
+    const response = await fetch(`${API_URL}/api/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ username, password })
     });
 
-    if (error) {
-      message.textContent = "Usuário ou senha incorretos.";
+    const data = await response.json();
+
+    if (!response.ok) {
+      message.textContent =
+        data.error || "Usuário ou senha incorretos.";
       return;
     }
 
-    message.textContent = "Login realizado! Redirecionando...";
+    const token = data.token || data.access_token;
 
+    if (!token) {
+      message.textContent = "A API não retornou o token de acesso.";
+      return;
+    }
+
+    localStorage.setItem(SESSION_KEY, token);
+
+    message.textContent = "Login realizado! Redirecionando...";
     window.location.replace("inicio.html");
 
   } catch (error) {
-    message.textContent =
-      "Erro de conexão. Tente novamente.";
+    console.error("Erro no login:", error);
+    message.textContent = "Erro de conexão. Tente novamente.";
   } finally {
     button.disabled = false;
   }
