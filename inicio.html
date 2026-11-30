@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
 <title>ZuckerBots - Painel</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
@@ -93,11 +92,7 @@ body{min-height:100vh;background:radial-gradient(ellipse at top left,rgba(255,25
   background:rgba(0,0,0,.82);
   backdrop-filter:blur(5px);
 }
-
-.updates-modal.hidden{
-  display:none!important;
-}
-
+.updates-modal.hidden{display:none!important}
 .updates-modal-content{
   width:min(100%,650px);
   max-height:85vh;
@@ -109,7 +104,6 @@ body{min-height:100vh;background:radial-gradient(ellipse at top left,rgba(255,25
   padding:20px;
   box-shadow:0 20px 70px rgba(0,0,0,.65);
 }
-
 .updates-modal-header{
   display:flex;
   align-items:center;
@@ -117,87 +111,37 @@ body{min-height:100vh;background:radial-gradient(ellipse at top left,rgba(255,25
   gap:12px;
   margin-bottom:18px;
 }
-
-.updates-modal-header h2{
-  font-size:18px;
-}
-
+.updates-modal-header h2{font-size:18px}
 #closeUpdatesModal{
-  width:35px;
-  height:35px;
-  border:1px solid #444;
-  border-radius:9px;
-  background:#1b1b1b;
-  color:#fff;
-  font-size:18px;
-  cursor:pointer;
-  flex-shrink:0;
+  width:35px;height:35px;border:1px solid #444;border-radius:9px;
+  background:#1b1b1b;color:#fff;font-size:18px;cursor:pointer;flex-shrink:0;
 }
-
-  #suspensionScreen {
-  position: fixed;
-  inset: 0;
-  z-index: 999999;
-  background: #080808;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 25px;
-  text-align: center;
+#suspensionScreen{
+  position:fixed;inset:0;z-index:999999;background:#080808;
+  display:flex;align-items:center;justify-content:center;padding:25px;text-align:center;
 }
-
-.suspension-content {
-  width: 100%;
-  max-width: 420px;
-  background: #111;
-  border: 1px solid #442020;
-  border-top: 3px solid #ff2525;
-  border-radius: 16px;
-  padding: 30px 22px;
+.suspension-content{
+  width:100%;max-width:420px;background:#111;border:1px solid #442020;
+  border-top:3px solid #ff2525;border-radius:16px;padding:30px 22px;
 }
-
-.suspension-content h1 {
-  color: #ff3535;
-  font-size: 25px;
-  margin-bottom: 20px;
+.suspension-content h1{color:#ff3535;font-size:25px;margin-bottom:20px}
+.suspension-content p{color:#aaa;line-height:1.7;overflow-wrap:anywhere}
+#suspensionReason{color:white;margin:15px 0}
+#suspensionTime{color:#ff4545;font-size:30px;font-weight:bold;margin-top:20px}
+#validityScreen{
+  position:fixed;inset:0;z-index:1000000;background:#080808;
+  display:flex;align-items:center;justify-content:center;padding:25px;text-align:center;
 }
-
-.suspension-content p {
-  color: #aaa;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
+.validity-content{
+  width:100%;max-width:440px;background:#111;border:1px solid #442020;
+  border-top:3px solid #ff3030;border-radius:16px;padding:30px 22px;
 }
-
-#suspensionReason {
-  color: white;
-  margin: 15px 0;
+.validity-content h1{color:#ff4545;font-size:24px;margin:0 0 18px}
+.validity-content p{color:#bbb;line-height:1.7;overflow-wrap:anywhere}
+.validity-content a{
+  display:inline-block;margin-top:16px;color:#fff;background:#168a43;
+  text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:9px;
 }
-
-#suspensionTime {
-  color: #ff4545;
-  font-size: 30px;
-  font-weight: bold;
-  margin-top: 20px;
-  }
-  
-
-#validityScreen {
-  position: fixed; inset: 0; z-index: 1000000; background: #080808;
-  display: flex; align-items: center; justify-content: center;
-  padding: 25px; text-align: center;
-}
-.validity-content {
-  width: 100%; max-width: 440px; background: #111;
-  border: 1px solid #442020; border-top: 3px solid #ff3030;
-  border-radius: 16px; padding: 30px 22px;
-}
-.validity-content h1 { color: #ff4545; font-size: 24px; margin: 0 0 18px; }
-.validity-content p { color: #bbb; line-height: 1.7; overflow-wrap: anywhere; }
-.validity-content a {
-  display: inline-block; margin-top: 16px; color: #fff; background: #168a43;
-  text-decoration: none; font-weight: bold; padding: 12px 18px; border-radius: 9px;
-}
-
 </style>
 </head>
 
@@ -205,18 +149,14 @@ body{min-height:100vh;background:radial-gradient(ellipse at top left,rgba(255,25
 <div id="suspensionScreen" class="hidden">
   <div class="suspension-content">
     <h1>CONTA SUSPENSA</h1>
-
     <p>O acesso à plataforma está temporariamente bloqueado.</p>
-
     <p style="margin-top:20px">MOTIVO DA SUSPENSÃO</p>
-
     <p id="suspensionReason"></p>
-
     <p>ACESSO SERÁ LIBERADO EM</p>
-
     <div id="suspensionTime">00:00</div>
   </div>
 </div>
+
 <div id="validityScreen" class="hidden">
   <div class="validity-content">
     <h1 id="validityTitle">SESSÃO ENCERRADA</h1>
@@ -226,6 +166,7 @@ body{min-height:100vh;background:radial-gradient(ellipse at top left,rgba(255,25
     <a href="https://wa.me/5513997703191" target="_blank" rel="noopener noreferrer">FALAR COM O DONO NO WHATSAPP</a>
   </div>
 </div>
+
 <div id="loading" style="text-align:center;margin-top:100px;color:#888">
 Verificando acesso...
 </div>
@@ -263,27 +204,24 @@ Não foi possível verificar sua sessão. Tente novamente.
       <h2>🔔 Novidades e atualizações</h2>
       <button id="closeUpdatesModal" type="button">✕</button>
     </div>
-
     <div class="updates-summary">
       <p id="updatesSummary">Carregando atualizações...</p>
       <button class="update-read-button" id="markUpdatesRead" type="button">
         MARCAR COMO VISTAS
       </button>
     </div>
-
     <div class="update-list" id="updatesList">
       <div class="update-empty">Buscando novidades...</div>
     </div>
   </div>
 </div>
-  
+
 <section class="stats">
   <div class="stat-card red">
     <div class="stat-icon">📱</div>
     <h3>WhatsApp</h3>
     <p id="whatsappStatus">Aguardando ativação do bot</p>
   </div>
-
   <div class="stat-card green">
     <div class="stat-icon">🤖</div>
     <h3>Agente ZuckerBots</h3>
@@ -300,20 +238,14 @@ Não foi possível verificar sua sessão. Tente novamente.
     2. Ele mostrará um código de 6 números.<br>
     3. Digite o código abaixo. Ele vale por apenas 3 minutos e só pode ser usado uma vez.
   </p>
-
   <label for="activationCode" style="display:block;color:#ccc;font-size:13px">
     Código de ativação
   </label>
-
   <input class="field code-field" id="activationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
-
   <button class="action-btn" id="activationButton" type="button">
     VALIDAR E VINCULAR BOT
   </button>
-
-  <p class="message" id="activationMessage">
-    Aguardando o código do Termux.
-  </p>
+  <p class="message" id="activationMessage">Aguardando o código do Termux.</p>
 </section>
 
 <section id="linkedSection" class="hidden">
@@ -331,30 +263,20 @@ Não foi possível verificar sua sessão. Tente novamente.
 
 <section id="whatsappSection" class="hidden">
   <h2 class="section-title">Conexão WhatsApp</h2>
-
   <section class="card red">
     <h3>📱 Conectar seu WhatsApp</h3>
-    <p>
-      Informe seu número com DDI e DDD para gerar seu código de conexão.
-    </p>
-
+    <p>Informe seu número com DDI e DDD para gerar seu código de conexão.</p>
     <label for="whatsappNumber" style="display:block;color:#ccc;font-size:13px">
       Número com DDI e DDD
     </label>
-
     <input class="field" type="tel" id="whatsappNumber" placeholder="Ex: 5511999999999" maxlength="15">
-
     <button class="action-btn" id="pairingButton" type="button">
       GERAR CÓDIGO DE CONEXÃO
     </button>
-
     <div id="pairingResult" class="pairing-box hidden">
-      <p style="color:#aaa;text-align:center;margin:0">
-        SEU CÓDIGO DE CONEXÃO
-      </p>
+      <p style="color:#aaa;text-align:center;margin:0">SEU CÓDIGO DE CONEXÃO</p>
       <h2 id="pairingCode" class="pairing-code">--------</h2>
     </div>
-
     <p class="message" id="pairingMessage">Aguardando conexão.</p>
   </section>
 </section>
@@ -366,16 +288,14 @@ Não foi possível verificar sua sessão. Tente novamente.
   <p>
     Personalize o funcionamento do seu ZuckerBots. Aqui ficarão as opções para configurar e controlar os recursos do seu bot.
   </p>
-<button class="action-btn" type="button" onclick="window.location.href='configuracoes.html'">
-  ABRIR CONFIGURAÇÕES
-</button>
-
-<button class="action-btn" type="button" onclick="window.location.href='logs.html'">
-  📋 LOGS DE COMANDO
-</button>
-
+  <button class="action-btn" type="button" onclick="window.location.href='configuracoes.html'">
+    ABRIR CONFIGURAÇÕES
+  </button>
+  <button class="action-btn" type="button" onclick="window.location.href='logs.html'">
+    📋 LOGS DE COMANDO
+  </button>
   <button class="action-btn" type="button" onclick="window.location.href='divulgacao-logs.html'">
-  📊 LOGS DE DIVULGAÇÃO
+    📊 LOGS DE DIVULGAÇÃO
   </button>
 </section>
 
@@ -387,16 +307,11 @@ Não foi possível verificar sua sessão. Tente novamente.
 </section>
 
 <footer class="footer">ZUCKERBOTS © 2026</footer>
-
 </main>
-<script>
-const SUPABASE_URL = "https://khkjlodngoahevxkxswj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_rotySSsmUkOouZSUf0O-Sg_RbMJMumQ";
 
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+  <script>
+const API_URL = "https://zuckerbots-api.duckdns.org:28443";
+const SESSION_KEY = "zucker_session";
 
 const $ = id => document.getElementById(id);
 
@@ -454,16 +369,32 @@ function showAgentStatus(device) {
   return online;
 }
 
+// AUTENTICAÇÃO PELO POSTGRESQL
 async function getSession() {
-  const { data, error } = await supabaseClient.auth.getSession();
+  const token = localStorage.getItem(SESSION_KEY);
 
-  if (error) throw error;
+  if (!token) return null;
 
-  return data.session;
+  const response = await fetch(`${API_URL}/api/me`, {
+    headers: {
+      Authorization: "Bearer " + token
+    },
+    cache: "no-store"
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success || !data.account) {
+    localStorage.removeItem(SESSION_KEY);
+    return null;
+  }
+
+  accessToken = token;
+  return { account: data.account };
 }
 
 async function loadDevice() {
-  const response = await fetch("https://zuckerbots-api.duckdns.org:40592/api/agent/activation-claim", {
+  const response = await fetch(`${API_URL}/api/agent/activation-claim`, {
     method: "GET",
     headers: {
       Authorization: "Bearer " + accessToken
@@ -471,59 +402,64 @@ async function loadDevice() {
   });
 
   const data = await response.json();
-if (data.suspended) {
-  $("loading").classList.add("hidden");
-  $("dashboard").classList.add("hidden");
-  $("suspensionScreen").classList.remove("hidden");
 
-  $("suspensionReason").textContent =
-    data.reason || "Motivo não informado.";
+  if (data.suspended) {
+    $("loading").classList.add("hidden");
+    $("dashboard").classList.add("hidden");
+    $("suspensionScreen").classList.remove("hidden");
 
-  if (window.suspensionTimer) {
-    clearInterval(window.suspensionTimer);
-  }
+    $("suspensionReason").textContent =
+      data.reason || "Motivo não informado.";
 
-  let remaining = Number(data.remainingMs) || 0;
-
-  function updateSuspensionTime() {
-    remaining = Math.max(0, remaining);
-
-    const totalSeconds = Math.ceil(remaining / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-
-    $("suspensionTime").textContent =
-      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-
-    if (remaining <= 0) {
+    if (window.suspensionTimer) {
       clearInterval(window.suspensionTimer);
-      location.reload();
-      return;
     }
 
-    remaining -= 1000;
+    let remaining = Number(data.remainingMs) || 0;
+
+    function updateSuspensionTime() {
+      remaining = Math.max(0, remaining);
+
+      const totalSeconds = Math.ceil(remaining / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+
+      $("suspensionTime").textContent =
+        `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+
+      if (remaining <= 0) {
+        clearInterval(window.suspensionTimer);
+        location.reload();
+        return;
+      }
+
+      remaining -= 1000;
+    }
+
+    updateSuspensionTime();
+    window.suspensionTimer = setInterval(updateSuspensionTime, 1000);
+
+    return null;
   }
 
-  updateSuspensionTime();
-  window.suspensionTimer = setInterval(updateSuspensionTime, 1000);
+  if (data.validityExpired) {
+    $("loading").classList.add("hidden");
+    $("dashboard").classList.add("hidden");
+    $("validityScreen").classList.remove("hidden");
 
-  return null;
-}
+    const isTrial = data.validityType === "trial";
 
-if (data.validityExpired) {
-  $("loading").classList.add("hidden");
-  $("dashboard").classList.add("hidden");
-  $("validityScreen").classList.remove("hidden");
+    $("validityTitle").textContent = isTrial
+      ? "SEU TESTE TERMINOU"
+      : "SUA SESSÃO ACABOU";
 
-  const isTrial = data.validityType === "trial";
-  $("validityTitle").textContent = isTrial
-    ? "SEU TESTE TERMINOU"
-    : "SUA SESSÃO ACABOU";
-  $("validityMessage").textContent = isTrial
-    ? "Sua sessão de teste terminou, para garantir um plano entre em contato com o dono do site!"
-    : "Sua sessão acabou, para renovar entre em contato com o dono do site!";
-  return null;
-}
+    $("validityMessage").textContent = isTrial
+      ? "Sua sessão de teste terminou, para garantir um plano entre em contato com o dono do site!"
+      : "Sua sessão acabou, para renovar entre em contato com o dono do site!";
+
+    return null;
+  }
+
   if (!response.ok) {
     throw new Error(showApiError(
       data,
@@ -539,14 +475,15 @@ if (data.validityExpired) {
 
   $("activationCard").classList.toggle("hidden", linked);
   $("linkedSection").classList.toggle("hidden", !linked);
+
   const whatsappConnected = device?.whatsapp_connected === true;
 
-$("whatsappSection").classList.toggle(
-  "hidden",
-  !linked || whatsappConnected
-);
+  $("whatsappSection").classList.toggle(
+    "hidden",
+    !linked || whatsappConnected
+  );
 
-    if (linked) {
+  if (linked) {
     const online = showAgentStatus(device);
 
     if (device.whatsapp_connected === true) {
@@ -571,6 +508,7 @@ $("whatsappSection").classList.toggle(
 
 async function refreshDeviceStatus() {
   if (!accessToken || refreshing) return;
+
   if (
     !$("suspensionScreen").classList.contains("hidden") ||
     !$("validityScreen").classList.contains("hidden")
@@ -591,26 +529,18 @@ async function refreshDeviceStatus() {
   }
 }
 
-
+// VERIFICAÇÃO DA CONTA PELO TOKEN POSTGRESQL
 async function checkSession(session) {
-  if (!session) {
+  if (!session || !session.account) {
     window.location.href = "index.html";
     return false;
   }
 
-  accessToken = session.access_token;
+  const user = session.account;
 
-  const user = session.user;
-
-  $("username").textContent =
-    user.user_metadata?.username ||
-    user.email?.split("@")[0] ||
-    "Usuário";
-
-  $("accountUsername").textContent =
-    user.user_metadata?.username || "Não informado";
-
-  $("accountEmail").textContent = user.email || "Não informado";
+  $("username").textContent = user.username || "Usuário";
+  $("accountUsername").textContent = user.username || "Não informado";
+  $("accountEmail").textContent = user.email || "";
 
   await loadDevice();
 
@@ -626,7 +556,6 @@ async function checkSession(session) {
 
   return true;
 }
-  
 
 async function validateActivation() {
   const code = $("activationCode").value.trim();
@@ -644,7 +573,7 @@ async function validateActivation() {
   message.textContent = "";
 
   try {
-    const response = await fetch("https://zuckerbots-api.duckdns.org:40592/api/agent/activation-claim", {
+    const response = await fetch(`${API_URL}/api/agent/activation-claim`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -701,7 +630,7 @@ async function requestUnlink() {
   message.textContent = "";
 
   try {
-    const response = await fetch("https://zuckerbots-api.duckdns.org:40592/api/agent/unlink-request", {
+    const response = await fetch(`${API_URL}/api/agent/unlink-request`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -739,7 +668,7 @@ async function requestUnlink() {
 }
 
 async function verificarAgenteDurantePedido() {
-  const response = await fetch("https://zuckerbots-api.duckdns.org:40592/api/agent/activation-claim", {
+  const response = await fetch(`${API_URL}/api/agent/activation-claim`, {
     method: "GET",
     headers: {
       Authorization: "Bearer " + accessToken
@@ -780,7 +709,7 @@ function stopPairingAsOffline() {
   );
 }
 
-async function pollPairing(requestId) {
+    async function pollPairing(requestId) {
   if (!pairingActive || pollingPairing) return;
 
   pollingPairing = true;
@@ -796,13 +725,12 @@ async function pollPairing(requestId) {
       }
     }
 
-    // Consulta o código pela API autenticada
     const response = await fetch(
-      `https://zuckerbots-api.duckdns.org:40592/api/whatsapp/request-code?requestId=${encodeURIComponent(requestId)}`,
+      `${API_URL}/api/whatsapp/request-code?requestId=${encodeURIComponent(requestId)}`,
       {
         method: "GET",
         headers: {
-     Authorization: "Bearer " + accessToken
+          Authorization: "Bearer " + accessToken
         }
       }
     );
@@ -911,7 +839,7 @@ async function solicitarCodigoWhatsApp() {
       throw new Error("Seu bot está offline no Termux.");
     }
 
-    const response = await fetch("https://zuckerbots-api.duckdns.org:40592/api/whatsapp/request-code", {
+    const response = await fetch(`${API_URL}/api/whatsapp/request-code`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -963,8 +891,9 @@ async function solicitarCodigoWhatsApp() {
   }
 }
 
+// SAIR DA CONTA
 async function logout() {
-  await supabaseClient.auth.signOut();
+  localStorage.removeItem(SESSION_KEY);
   window.location.href = "index.html";
 }
 
@@ -973,41 +902,141 @@ $("unlinkButton").addEventListener("click", requestUnlink);
 $("pairingButton").addEventListener("click", solicitarCodigoWhatsApp);
 $("logoutButton").addEventListener("click", logout);
 
-supabaseClient.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_OUT") {
-    window.location.href = "index.html";
-  }
-});
-
-
+// HISTÓRICO DE ATUALIZAÇÕES
 let releaseHistory = [];
 let releaseHistoryUserId = null;
-function getSeenReleaseKey(){return `zuckerbots_seen_releases_${releaseHistoryUserId||"guest"}`;}
-function getSeenReleaseIds(){
+
+function getSeenReleaseKey() {
+  return `zuckerbots_seen_releases_${releaseHistoryUserId || "guest"}`;
+}
+
+function getSeenReleaseIds() {
   try {
     const key = getSeenReleaseKey();
     const saved = localStorage.getItem(key);
+
     if (saved !== null) {
       const value = JSON.parse(saved);
       return Array.isArray(value) ? value.map(String) : [];
     }
-    // Na primeira visita, destaca a publicação mais recente sem marcar todo o histórico antigo como novo.
+
     const initialSeen = releaseHistory.slice(1).map(item => String(item.id));
-    if (releaseHistory.length) localStorage.setItem(key, JSON.stringify(initialSeen));
+
+    if (releaseHistory.length) {
+      localStorage.setItem(key, JSON.stringify(initialSeen));
+    }
+
     return initialSeen;
   } catch {
     return [];
   }
 }
-function markReleaseHistoryAsSeen(){try{localStorage.setItem(getSeenReleaseKey(),JSON.stringify(releaseHistory.map(x=>String(x.id))));}catch(e){console.warn("Não foi possível salvar as novidades visualizadas.",e);}renderReleaseHistory();}
-function formatReleaseDate(value){if(!value)return "Data não informada";const d=new Date(value);if(Number.isNaN(d.getTime()))return "Data não informada";return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric"});}
-function renderReleaseHistory(){const list=$("updatesList"),summary=$("updatesSummary"),count=$("updatesCount");if(!list||!summary||!count)return;const seen=new Set(getSeenReleaseIds());const unseen=releaseHistory.filter(x=>!seen.has(String(x.id))).length;count.textContent=String(unseen);count.classList.toggle("hidden",unseen===0);summary.textContent=releaseHistory.length?`${releaseHistory.length} atualização(ões) publicada(s) no histórico.`:"Ainda não há atualizações publicadas.";list.innerHTML="";if(!releaseHistory.length){const e=document.createElement("div");e.className="update-empty";e.textContent="Nenhuma atualização publicada até agora.";list.appendChild(e);return;}releaseHistory.forEach(release=>{const isNew=!seen.has(String(release.id));const item=document.createElement("article");item.className=`update-item${isNew?" is-new":""}`;const top=document.createElement("div");top.className="update-item-top";const version=document.createElement("div");version.className="update-version";version.textContent=`ZuckerBots ${release.version}`;const right=document.createElement("div");right.style.display="flex";right.style.alignItems="center";right.style.gap="8px";if(isNew){const tag=document.createElement("span");tag.className="update-new-tag";tag.textContent="NOVA";right.appendChild(tag);}const date=document.createElement("span");date.className="update-date";date.textContent=formatReleaseDate(release.created_at);right.appendChild(date);top.append(version,right);const notes=document.createElement("p");notes.className="update-notes";notes.textContent=release.release_notes||"Esta versão não possui descrição cadastrada.";item.append(top,notes);list.appendChild(item);});}
+
+function markReleaseHistoryAsSeen() {
+  try {
+    localStorage.setItem(
+      getSeenReleaseKey(),
+      JSON.stringify(releaseHistory.map(x => String(x.id)))
+    );
+  } catch (e) {
+    console.warn("Não foi possível salvar as novidades visualizadas.", e);
+  }
+
+  renderReleaseHistory();
+}
+
+function formatReleaseDate(value) {
+  if (!value) return "Data não informada";
+
+  const d = new Date(value);
+
+  if (Number.isNaN(d.getTime())) return "Data não informada";
+
+  return d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+  });
+}
+
+function renderReleaseHistory() {
+  const list = $("updatesList");
+  const summary = $("updatesSummary");
+  const count = $("updatesCount");
+
+  if (!list || !summary || !count) return;
+
+  const seen = new Set(getSeenReleaseIds());
+
+  const unseen = releaseHistory.filter(
+    x => !seen.has(String(x.id))
+  ).length;
+
+  count.textContent = String(unseen);
+  count.classList.toggle("hidden", unseen === 0);
+
+  summary.textContent = releaseHistory.length
+    ? `${releaseHistory.length} atualização(ões) publicada(s) no histórico.`
+    : "Ainda não há atualizações publicadas.";
+
+  list.innerHTML = "";
+
+  if (!releaseHistory.length) {
+    const e = document.createElement("div");
+    e.className = "update-empty";
+    e.textContent = "Nenhuma atualização publicada até agora.";
+    list.appendChild(e);
+    return;
+  }
+
+  releaseHistory.forEach(release => {
+    const isNew = !seen.has(String(release.id));
+
+    const item = document.createElement("article");
+    item.className = `update-item${isNew ? " is-new" : ""}`;
+
+    const top = document.createElement("div");
+    top.className = "update-item-top";
+
+    const version = document.createElement("div");
+    version.className = "update-version";
+    version.textContent = `ZuckerBots ${release.version}`;
+
+    const right = document.createElement("div");
+    right.style.display = "flex";
+    right.style.alignItems = "center";
+    right.style.gap = "8px";
+
+    if (isNew) {
+      const tag = document.createElement("span");
+      tag.className = "update-new-tag";
+      tag.textContent = "NOVA";
+      right.appendChild(tag);
+    }
+
+    const date = document.createElement("span");
+    date.className = "update-date";
+    date.textContent = formatReleaseDate(release.created_at);
+
+    right.appendChild(date);
+    top.append(version, right);
+
+    const notes = document.createElement("p");
+    notes.className = "update-notes";
+    notes.textContent =
+      release.release_notes || "Esta versão não possui descrição cadastrada.";
+
+    item.append(top, notes);
+    list.appendChild(item);
+  });
+}
+
 async function loadReleaseHistory() {
   const list = $("updatesList");
 
   try {
     const response = await fetch(
-      "https://zuckerbots-api.duckdns.org:40592/api/agent/activation-claim?action=releases",
+      `${API_URL}/api/agent/activation-claim?action=releases`,
       {
         method: "GET",
         headers: {
@@ -1030,8 +1059,11 @@ async function loadReleaseHistory() {
   } catch (error) {
     console.error("Erro ao carregar novidades:", error);
 
-    list.innerHTML = '<div class="update-empty update-error">Não foi possível consultar as atualizações.</div>';
-    $("updatesSummary").textContent = "Falha ao consultar as atualizações.";
+    list.innerHTML =
+      '<div class="update-empty update-error">Não foi possível consultar as atualizações.</div>';
+
+    $("updatesSummary").textContent =
+      "Falha ao consultar as atualizações.";
   }
 }
 
@@ -1058,6 +1090,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+// INICIALIZAÇÃO DO PAINEL
 async function iniciarPainel() {
   try {
     const session = await getSession();
@@ -1069,9 +1102,12 @@ async function iniciarPainel() {
 
     const acessoLiberado = await checkSession(session);
 
-if (!acessoLiberado) return;
-    releaseHistoryUserId = session.user.id;
+    if (!acessoLiberado) return;
+
+    releaseHistoryUserId = session.account.id;
+
     await loadReleaseHistory();
+
     setInterval(refreshDeviceStatus, 15000);
     setInterval(loadReleaseHistory, 5 * 60 * 1000);
 
