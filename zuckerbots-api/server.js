@@ -965,38 +965,9 @@ app.post('/api/agent/command-poll',async(req,res)=>{
         const signature=crypto.createHmac('sha256',secret).update(payload).digest('base64url');
         downloadUrl='https://zuckerbotadm.duckdns.org:28443/api/admin?action=download_release&token='+encodeURIComponent(payload+'.'+signature);
       } else {
-        const supabaseUrl=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
-        const supabaseKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-        if(!supabaseUrl||!supabaseKey)
-          return res.status(503).json({error:'Armazenamento de releases não configurado.'});
-
-        if(storagePath.split('/').some(x=>!x||x==='..'))
-          return res.status(400).json({error:'Caminho do pacote inválido.'});
-
-        const encodedPath=storagePath.split('/').map(encodeURIComponent).join('/');
-        const signed=await fetch(
-          `${supabaseUrl}/storage/v1/object/sign/zuckerbots-releases/${encodedPath}`,
-          {
-            method:'POST',
-            headers:{
-              apikey:supabaseKey,
-              Authorization:`Bearer ${supabaseKey}`,
-              'Content-Type':'application/json'
-            },
-            body:JSON.stringify({expiresIn:300})
-          }
-        );
-
-        if(!signed.ok) {
-          console.error('[RELEASE SIGN URL]',signed.status,await signed.text());
-          return res.status(502).json({error:'Não foi possível gerar o download.'});
-        }
-
-        const signedData=await signed.json();
-        downloadUrl=signedData.signedURL.startsWith('http')
-          ? signedData.signedURL
-          : `${supabaseUrl}/storage/v1${signedData.signedURL}`;
+        return res.status(503).json({
+          error:'Pacote não disponível no armazenamento local.'
+        });
       }
 
       return res.json({
