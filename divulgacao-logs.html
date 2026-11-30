@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
 <title>ZuckerBots — Logs de Divulgação</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 :root{color-scheme:dark;--bg:#080808;--card:#141414;--line:#303030;--muted:#999;--red:#ff4141;--green:#25d366;--yellow:#f2bd55}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#241010 0,#080808 45%);color:#f5f5f5;font:15px Arial,sans-serif;padding:18px}
@@ -23,20 +23,48 @@ header,.log{background:var(--card);border:1px solid var(--line);border-radius:14
 <section id="logs"><div class="empty">Carregando registros...</div></section>
 </main>
 <script>
-const SUPABASE_URL="https://khkjlodngoahevxkxswj.supabase.co";
-const SUPABASE_KEY="sb_publishable_rotySSsmUkOouZSUf0O-Sg_RbMJMumQ";
-const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const API_URL="https://zuckerbots-api.duckdns.org:28443";
+const token=localStorage.getItem("zucker_session");
+async function api(path){
+const r=await fetch(API_URL+path,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+const d=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(d.error||"Erro na API ("+r.status+")");
+return d;
+}
 const logs=document.getElementById("logs");
 const refreshStatus=document.getElementById("refreshStatus");
-let userId=null,loading=false;
+let loading=false;
 const fmt=value=>value?new Date(value).toLocaleString("pt-BR"):"Aguardando conclusão";
 function safeText(tag,className,value){const el=document.createElement(tag);el.className=className;el.textContent=value;return el;}
 function render(rows){logs.replaceChildren();if(!rows.length){logs.append(safeText("div","empty","Nenhuma divulgação registrada ainda."));return;}
 for(const row of rows){const card=safeText("article","log","");const body=safeText("div","body","");const top=safeText("div","top","");top.append(safeText("span","session","Sessão "+row.section_id));const status=row.status==="success"?"success":row.status==="error"?"error":"running";const label=status==="success"?"SUCESSO":status==="error"?"ERRO":"EM ANDAMENTO";top.append(safeText("span","badge "+status,label));body.append(top);
 const times=safeText("div","times","");const start=safeText("div","","");start.append(safeText("strong","","Horário de início"),document.createTextNode(fmt(row.started_at)));const end=safeText("div","","");end.append(safeText("strong","","Horário de término"),document.createTextNode(fmt(row.ended_at)));times.append(start,end);body.append(times);
 body.append(safeText("div","counts",`Envios concluídos: ${row.sent_count||0} • Falhas: ${row.failed_count||0}`));if(row.error_reason)body.append(safeText("div","reason",row.error_reason));card.append(body);logs.append(card);}}
-async function loadLogs(){if(loading||!userId)return;loading=true;try{const {data,error}=await client.from("divulgacao_logs").select("id,section_id,started_at,ended_at,status,sent_count,failed_count,error_reason").eq("user_id",userId).order("started_at",{ascending:false}).limit(100);if(error)throw error;render(data||[]);refreshStatus.textContent="Atualizado às "+new Date().toLocaleTimeString("pt-BR");}catch(error){console.error(error);logs.replaceChildren(safeText("div","empty error","Não foi possível carregar os logs. Confirme se a migração SQL foi aplicada. Detalhe: "+error.message));refreshStatus.textContent="Falha ao atualizar";}finally{loading=false;}}
-async function init(){try{const {data:{session},error}=await client.auth.getSession();if(error)throw error;if(!session){location.href="index.html";return;}const accessResponse=await fetch("https://zuckerbots-api.duckdns.org:40592/api/agent/activation-claim",{headers:{Authorization:"Bearer "+session.access_token}});const access=await accessResponse.json();if(!accessResponse.ok||access.suspended||access.validityExpired||access.accessBlocked){location.href="inicio.html";return;}userId=session.user.id;await loadLogs();setInterval(loadLogs,5000);}catch(error){logs.replaceChildren(safeText("div","empty error","Erro ao iniciar os logs: "+error.message));refreshStatus.textContent="Erro";}}
+async function loadLogs(){
+if(loading)return;
+loading=true;
+try{
+const result=await api("/api/divulgacao-logs");
+render(result.logs||[]);
+refreshStatus.textContent="Atualizado às "+new Date().toLocaleTimeString("pt-BR");
+}catch(error){
+console.error(error);
+logs.replaceChildren(safeText("div","empty error","Não foi possível carregar os logs: "+error.message));
+refreshStatus.textContent="Falha ao atualizar";
+}finally{loading=false;}
+}
+async function init(){
+try{
+if(!token){location.href="index.html";return;}
+const access=await api("/api/agent/activation-claim");
+if(access.suspended||access.validityExpired||access.accessBlocked){location.href="inicio.html";return;}
+await loadLogs();
+setInterval(loadLogs,5000);
+}catch(error){
+logs.replaceChildren(safeText("div","empty error","Erro ao iniciar os logs: "+error.message));
+refreshStatus.textContent="Erro";
+}
+}
 document.getElementById("refresh").addEventListener("click",loadLogs);init();
 </script>
 </body>
