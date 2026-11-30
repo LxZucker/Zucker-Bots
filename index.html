@@ -264,14 +264,24 @@ const message = document.getElementById("message");
 
 // VERIFICAR SE JÁ ESTÁ LOGADO
 async function checkExistingSession() {
+async function checkExistingSession() {
+  const token = getSessionToken();
+
+  if (!token) return;
+
   try {
-    const { data, error } = await supabaseClient.auth.getSession();
+    const response = await fetch(`${API_URL}/api/me`, {
+      headers: {
+        "Authorization": `Bearer ${token}`
+      }
+    });
 
-    if (error) throw error;
-
-    if (data.session) {
+    if (response.ok) {
       window.location.replace("inicio.html");
+      return;
     }
+
+    localStorage.removeItem(SESSION_KEY);
 
   } catch (error) {
     console.error("Erro ao verificar sessão:", error);
