@@ -251,14 +251,12 @@ input:focus {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
-const SUPABASE_URL = "https://khkjlodngoahevxkxswj.supabase.co";
+const API_URL = "https://zuckerbots-api.duckdns.org:40592";
+const SESSION_KEY = "zucker_session";
 
-const SUPABASE_KEY = "sb_publishable_rotySSsmUkOouZSUf0O-Sg_RbMJMumQ";
-
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+function getSessionToken() {
+  return localStorage.getItem(SESSION_KEY);
+}
 
 const register = document.getElementById("register");
 const login = document.getElementById("login");
