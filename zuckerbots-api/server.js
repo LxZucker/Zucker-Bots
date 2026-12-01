@@ -11,7 +11,7 @@ const app = express();
 const db = new Pool();
 app.use(helmet());
 app.use(cors({origin:'https://zucker-bots.vercel.app'}));
-app.use(express.json({limit:'20kb'}));
+app.use(express.json({limit:'256kb'}));
 
 const limiter = rateLimit({windowMs:900000,limit:20});
 const hash = t => crypto.createHash('sha256').update(t).digest('hex');
