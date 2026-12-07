@@ -478,6 +478,7 @@ async function agentHeartbeat(req,res) {
 
     const found=await db.query(`
       SELECT d.id,d.user_id,d.status,
+        a.username AS account_username,
         a.status AS account_status,a.role,
         a.zucker_valid_until,a.zucker_suspended_until,
         a.zucker_suspension_reason,a.zucker_validity_type
@@ -542,7 +543,9 @@ async function agentHeartbeat(req,res) {
       if(device.account_status!=='active')
         accessPayload.reason='Conta inativa.';
       return res.json({
-        success:true,...accessPayload,savedMessages:0,
+        success:true,...accessPayload,
+        accountUsername:device.account_username,
+        savedMessages:0,
         message:'Agente bloqueado pelo controle de acesso da conta.'
       });
     }
@@ -580,7 +583,9 @@ async function agentHeartbeat(req,res) {
     }
 
     return res.json({
-      success:true,...accessPayload,savedMessages,
+      success:true,...accessPayload,
+      accountUsername:device.account_username,
+      savedMessages,
       message:'Comunicação recebida.'
     });
   } catch(e) {
