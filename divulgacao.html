@@ -35,7 +35,7 @@ label{display:block;font-size:13px;color:#ddd;margin:8px 0 4px}.row{display:grid
 </main><footer>ZuckerBots • Painel de divulgação</footer>
 <script>
 (() => {
-const API_URL="https://zuckerbots-api.duckdns.org:28443";
+const API_URL="";
 const token=localStorage.getItem("zucker_session");
 async function api(path,options={}) {
   const r=await fetch(API_URL+path,{...options,cache:"no-store",headers:{

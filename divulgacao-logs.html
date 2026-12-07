@@ -23,7 +23,7 @@ header,.log{background:var(--card);border:1px solid var(--line);border-radius:14
 <section id="logs"><div class="empty">Carregando registros...</div></section>
 </main>
 <script>
-const API_URL="https://zuckerbots-api.duckdns.org:28443";
+const API_URL="";
 const token=localStorage.getItem("zucker_session");
 async function api(path){
 const r=await fetch(API_URL+path,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
