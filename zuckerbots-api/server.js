@@ -1364,7 +1364,7 @@ app.get('/api/wallet/settings',authPanel,async(req,res)=>{
     if(!accepted.rowCount) return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
 
     const r=await db.query(
-      `SELECT wallet_cmd_save_product,wallet_cmd_generate_charge,wallet_cmd_save_credentials
+      `SELECT wallet_cmd_save_product,wallet_cmd_generate_charge,wallet_cmd_save_credentials,wallet_cmd_list_products
        FROM wallet_resellers WHERE user_id=$1 LIMIT 1`,
       [req.account.id]
     );
@@ -1372,7 +1372,8 @@ app.get('/api/wallet/settings',authPanel,async(req,res)=>{
     res.json({success:true,settings:{
       wallet_cmd_save_product:row.wallet_cmd_save_product||'',
       wallet_cmd_generate_charge:row.wallet_cmd_generate_charge||'',
-      wallet_cmd_save_credentials:row.wallet_cmd_save_credentials||''
+      wallet_cmd_save_credentials:row.wallet_cmd_save_credentials||'',
+      wallet_cmd_list_products:row.wallet_cmd_list_products||''
     }});
   }catch(e){
     console.error('[WALLET SETTINGS GET]',e);
@@ -1391,7 +1392,8 @@ app.post('/api/wallet/settings',authPanel,async(req,res)=>{
     const allowed={
       wallet_cmd_save_product:'wallet_cmd_save_product',
       wallet_cmd_generate_charge:'wallet_cmd_generate_charge',
-      wallet_cmd_save_credentials:'wallet_cmd_save_credentials'
+      wallet_cmd_save_credentials:'wallet_cmd_save_credentials',
+      wallet_cmd_list_products:'wallet_cmd_list_products'
     };
     const key=String(req.body?.key||'');
     const value=String(req.body?.value||'').trim().replace(/^\/+/,'');
@@ -1409,6 +1411,121 @@ app.post('/api/wallet/settings',authPanel,async(req,res)=>{
   }catch(e){
     console.error('[WALLET SETTINGS SAVE]',e);
     res.status(500).json({success:false,error:'Nao foi possivel salvar o comando.'});
+  }
+});
+
+
+app.get('/api/wallet/products',authPanel,async(req,res)=>{
+  try{
+    const accepted=await db.query(
+      "SELECT 1 FROM wallet_terms_acceptances WHERE user_id=$1 AND terms_version='1.0'",
+      [req.account.id]
+    );
+    if(!accepted.rowCount) return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
+
+    const reseller=await db.query(
+      "SELECT id FROM wallet_resellers WHERE user_id=$1 LIMIT 1",
+      [req.account.id]
+    );
+    if(!reseller.rowCount) return res.status(404).json({success:false,error:'Carteira de revendedor nao encontrada.'});
+
+    const result=await db.query(
+      "SELECT slot,product_id,price,description FROM wallet_products WHERE reseller_id=$1 AND active=true ORDER BY slot",
+      [reseller.rows[0].id]
+    );
+    const products=Array.from({length:5},(_,i)=>{
+      const item=result.rows.find(row=>Number(row.slot)===i+1);
+      return item
+        ? {slot:i+1,occupied:true,productId:item.product_id,price:Number(item.price).toFixed(2),description:item.description||''}
+        : {slot:i+1,occupied:false};
+    });
+    res.json({success:true,products});
+  }catch(e){
+    console.error('[WALLET PRODUCTS GET]',e);
+    res.status(500).json({success:false,error:'Nao foi possivel consultar os produtos.'});
+  }
+});
+
+app.post('/api/wallet/products',authPanel,async(req,res)=>{
+  const productId=String(req.body?.productId||'').trim();
+  const rawPrice=String(req.body?.price??'').trim().replace(',','.');
+  const description=String(req.body?.description||'').trim().slice(0,200);
+
+  if(!/^\d{1,32}$/.test(productId))
+    return res.status(400).json({success:false,error:'O ID do produto deve conter somente numeros.'});
+  if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(rawPrice)||Number(rawPrice)<=0||Number(rawPrice)>9999999999.99)
+    return res.status(400).json({success:false,error:'Informe um valor valido, com ate duas casas decimais.'});
+
+  const price=Number(rawPrice).toFixed(2);
+  let client;
+  try{
+    const accepted=await db.query(
+      "SELECT 1 FROM wallet_terms_acceptances WHERE user_id=$1 AND terms_version='1.0'",
+      [req.account.id]
+    );
+    if(!accepted.rowCount) return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
+
+    client=await db.connect();
+    await client.query('BEGIN');
+
+    const rr=await client.query(
+      "SELECT id FROM wallet_resellers WHERE user_id=$1 FOR UPDATE",
+      [req.account.id]
+    );
+    if(!rr.rowCount) throw new Error('Carteira de revendedor nao encontrada.');
+
+    const resellerId=rr.rows[0].id;
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[String(resellerId)]);
+
+    const existing=await client.query(
+      "SELECT id,slot FROM wallet_products WHERE reseller_id=$1 AND product_id=$2 LIMIT 1",
+      [resellerId,productId]
+    );
+
+    let saved;
+    let replaced=false;
+
+    if(existing.rowCount){
+      saved=(await client.query(
+        "UPDATE wallet_products SET price=$3,description=$4,active=true,updated_at=NOW() WHERE reseller_id=$1 AND product_id=$2 RETURNING slot,product_id,price,description",
+        [resellerId,productId,price,description]
+      )).rows[0];
+      replaced=true;
+    }else{
+      const free=await client.query(
+        "SELECT s.slot FROM generate_series(1,5) AS s(slot) WHERE NOT EXISTS(SELECT 1 FROM wallet_products p WHERE p.reseller_id=$1 AND p.slot=s.slot) ORDER BY s.slot LIMIT 1",
+        [resellerId]
+      );
+
+      if(!free.rowCount){
+        await client.query('ROLLBACK');
+        return res.status(409).json({success:false,error:'Os cinco espacos ja estao ocupados. Para substituir, cadastre novamente o mesmo ID do produto.'});
+      }
+
+      saved=(await client.query(
+        "INSERT INTO wallet_products(reseller_id,slot,product_id,price,description,active) VALUES($1,$2,$3,$4,$5,true) RETURNING slot,product_id,price,description",
+        [resellerId,free.rows[0].slot,productId,price,description]
+      )).rows[0];
+    }
+
+    await client.query('COMMIT');
+    res.json({
+      success:true,
+      replaced,
+      product:{
+        slot:Number(saved.slot),
+        productId:saved.product_id,
+        price:Number(saved.price).toFixed(2),
+        description:saved.description||''
+      },
+      message:replaced?'Produto atualizado no mesmo espaco.':'Produto cadastrado no primeiro espaco livre.'
+    });
+  }catch(e){
+    if(client) await client.query('ROLLBACK').catch(()=>{});
+    console.error('[WALLET PRODUCTS SAVE]',e);
+    res.status(500).json({success:false,error:e.message==='Carteira de revendedor nao encontrada.'?e.message:'Nao foi possivel salvar o produto.'});
+  }finally{
+    if(client) client.release();
   }
 });
 

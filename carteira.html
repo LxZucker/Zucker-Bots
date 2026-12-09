@@ -532,6 +532,15 @@ body {
   </div>
 
   <div class="wallet-section">
+    <h3>MEUS PRODUTOS</h3>
+    <p class="wallet-muted">Seus cinco espacos de produtos. Um ID ja cadastrado atualiza o produto no mesmo espaco.</p>
+    <div id="walletProductSlots" style="display:grid;gap:10px;margin-top:14px">
+      <p class="wallet-muted">Carregando produtos...</p>
+    </div>
+    <p id="walletProductsStatus" class="wallet-muted" aria-live="polite"></p>
+  </div>
+
+  <div class="wallet-section">
     <h3>HISTORICO FINANCEIRO</h3>
     <p class="wallet-muted">Suas vendas e movimentacoes aparecerao aqui.</p>
     <p> Nenhuma movimentacao registrada.</p>
@@ -554,9 +563,8 @@ body {
   <div class="wallet-section">
     <h3>CONFIGURACOES DA REVENDA</h3>
     <p class="wallet-muted">
-      Configure aqui os tres comandos principais da sua revenda.
-      Eles organizam o cadastro dos produtos, a exibicao do catalogo e o armazenamento
-      das credenciais. Escolha nomes faceis de lembrar e diferentes entre si.
+      Configure aqui os quatro comandos da sua revenda: cadastrar produto, gerar cobranca,
+      guardar credenciais e listar os cinco espacos. Escolha nomes faceis de lembrar e diferentes entre si.
     </p>
   </div>
 
@@ -630,9 +638,12 @@ body {
   </div>
 
   <div class="wallet-section">
-    <p class="wallet-muted">
-      Por enquanto, os comandos ficam salvos somente neste navegador. A sincronizacao com sua conta e com o bot sera conectada na proxima etapa.
-    </p>
+    <h3>05 - LISTAR PRODUTOS</h3>
+    <p class="wallet-muted">Mostra no WhatsApp os cinco espacos da sua revenda, indicando quais estao ocupados e quais estao livres. Exemplo: <strong>MeusProdutos</strong>.</p>
+    <label class="wallet-fire-label" for="walletListProducts">Nome do comando</label>
+    <input id="walletListProducts" class="wallet-fire-input" type="text" placeholder="Ex: MeusProdutos">
+    <button type="button" onclick="saveWalletSetting('wallet_cmd_list_products','walletListProducts','walletListProductsStatus')" style="margin-top:12px;padding:10px 20px;border:1px solid #ff9d36;border-radius:8px;background:#241306;color:#ffbd70;font-weight:bold;cursor:pointer">SALVAR</button>
+    <p id="walletListProductsStatus" class="wallet-muted" aria-live="polite"></p>
   </div>
 </div>
 
@@ -788,7 +799,8 @@ async function loadWalletSettings() {
     const fields = [
       ["wallet_cmd_save_product", "walletSaveProduct", "walletSaveProductStatus"],
       ["wallet_cmd_generate_charge", "walletShowProduct", "walletShowProductStatus"],
-      ["wallet_cmd_save_credentials", "walletSaveCredentials", "walletSaveCredentialsStatus"]
+      ["wallet_cmd_save_credentials", "walletSaveCredentials", "walletSaveCredentialsStatus"],
+      ["wallet_cmd_list_products", "walletListProducts", "walletListProductsStatus"]
     ];
 
     fields.forEach(([key, inputId, statusId]) => {
@@ -800,6 +812,50 @@ async function loadWalletSettings() {
     });
   } catch (error) {
     console.error("Erro ao carregar comandos:", error);
+  }
+}
+
+async function loadWalletProducts() {
+  const token = localStorage.getItem("zucker_session");
+  const container = document.getElementById("walletProductSlots");
+  const status = document.getElementById("walletProductsStatus");
+  if (!token || !container) return;
+
+  try {
+    const response = await fetch("/api/wallet/products", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Nao foi possivel carregar os produtos.");
+
+    container.replaceChildren();
+    (data.products || []).forEach(product => {
+      const item = document.createElement("div");
+      item.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #24513e;border-radius:10px;background:#071710";
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = "ESPACO " + product.slot;
+      name.style.display = "block";
+      const detail = document.createElement("span");
+      detail.className = "wallet-muted";
+      detail.textContent = product.occupied
+        ? "ID " + product.productId + " • R$ " + String(product.price).replace(".", ",")
+        : "Livre para cadastrar";
+      info.append(name, detail);
+      const state = document.createElement("span");
+      state.textContent = product.occupied ? "OCUPADO" : "LIVRE";
+      state.style.cssText = "font-size:12px;font-weight:bold;color:" + (product.occupied ? "#8fffc2" : "#b9c8c0");
+      item.append(info, state);
+      container.append(item);
+    });
+    if (status) status.textContent = "Produtos sincronizados com sua conta.";
+  } catch (error) {
+    if (status) status.textContent = error.message;
+    container.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "wallet-muted";
+    message.textContent = "Nao foi possivel carregar os espacos de produtos.";
+    container.append(message);
   }
 }
 
@@ -825,6 +881,7 @@ function showWalletDashboard() {
   if (dashboard) dashboard.style.display = "block";
   loadWalletPix();
   loadWalletSettings();
+  loadWalletProducts();
 }
 
 (async()=>{
