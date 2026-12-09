@@ -1529,6 +1529,390 @@ app.post('/api/wallet/products',authPanel,async(req,res)=>{
   }
 });
 
+
+
+// Criar cobrança Pix de produto da Carteira
+app.post('/api/wallet/charges', authPanel, async (req, res) => {
+  try {
+    const { productId, customerPhone, customerName } = req.body || {};
+    if (!productId || !/^\d+$/.test(String(productId))) {
+      return res.status(400).json({success:false,error:'ID do produto inválido.'});
+    }
+
+    const resellerId = req.user && (req.user.id || req.user.user_id);
+    if (!resellerId) {
+      return res.status(401).json({success:false,error:'Revendedor não identificado.'});
+    }
+
+    const found = await pool.query(
+      `SELECT p.id, p.product_id, p.price, p.description, r.id AS reseller_id
+       FROM wallet_products p
+       JOIN wallet_resellers r ON r.id = p.reseller_id
+       JOIN wallet_terms_acceptances t ON t.user_id = r.user_id
+       WHERE r.user_id = $1 AND p.product_id = $2 AND p.active = true
+       LIMIT 1`,
+      [resellerId, String(productId)]
+    );
+
+    if (!found.rows.length) {
+      return res.status(404).json({success:false,error:'Produto não encontrado ou inativo.'});
+    }
+
+    const product = found.rows[0];
+    const efi = require('./wallet-efi');
+    const charge = await efi.createCharge({
+      amount: product.price,
+      description: product.description || `Produto ${product.product_id}`
+    });
+
+    const saved = await pool.query(
+      `INSERT INTO wallet_pix_charges
+       (reseller_id, product_id, customer_phone, customer_name, amount,
+        txid, pix_copy_paste, qr_code_image, status, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9)
+       RETURNING id, txid, amount, pix_copy_paste, qr_code_image, status, expires_at`,
+      [
+        product.reseller_id, product.id,
+        customerPhone ? String(customerPhone).replace(/\D/g,'').slice(0,20) : null,
+        customerName ? String(customerName).slice(0,120) : null,
+        product.price, charge.txid, charge.pixCopyPaste,
+        charge.qrCodeImage, charge.expiresAt
+      ]
+    );
+
+    return res.json({success:true,charge:saved.rows[0]});
+  } catch (err) {
+    console.error('[WALLET PIX] Erro ao criar cobrança:', err.message);
+    return res.status(500).json({success:false,error:'Não foi possível criar a cobrança Pix.'});
+  }
+});
+
+
+// Consultar e confirmar pagamento de cobrança da Carteira
+app.get('/api/wallet/charges/:txid', authPanel, async (req, res) => {
+  try {
+    const userId = req.user && (req.user.id || req.user.user_id);
+    const txid = String(req.params.txid || '');
+
+    if (!userId || !/^[a-f0-9]{32}$/i.test(txid)) {
+      return res.status(400).json({success:false,error:'Dados inválidos.'});
+    }
+
+    const found = await pool.query(
+      `SELECT c.id, c.reseller_id, c.product_id, c.amount, c.status,
+              c.txid, c.end_to_end_id, c.paid_at, r.user_id
+       FROM wallet_pix_charges c
+       JOIN wallet_resellers r ON r.id = c.reseller_id
+       WHERE c.txid = $1 AND r.user_id = $2
+       LIMIT 1`,
+      [txid, userId]
+    );
+
+    if (!found.rows.length) {
+      return res.status(404).json({success:false,error:'Cobrança não encontrada.'});
+    }
+
+    const current = found.rows[0];
+
+    if (current.status !== 'paid') {
+      const efi = require('./wallet-efi');
+      const remote = await efi.getCharge(txid);
+
+      if (remote.status === 'CONCLUIDA') {
+        const remoteAmount = Number(remote.valor && remote.valor.original);
+        if (!Number.isFinite(remoteAmount) ||
+            remoteAmount !== Number(current.amount)) {
+          return res.status(409).json({
+            success:false,
+            error:'O valor confirmado pela Efí não corresponde ao valor da cobrança.'
+          });
+        }
+
+        const endToEndId = remote.pix && remote.pix[0]
+          ? remote.pix[0].endToEndId || null
+          : null;
+
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+
+          const locked = await client.query(
+            `SELECT c.*, p.product_id AS product_code
+             FROM wallet_pix_charges c
+             JOIN wallet_products p ON p.id = c.product_id
+             WHERE c.id = $1
+             FOR UPDATE OF c`,
+            [current.id]
+          );
+
+          if (!locked.rows.length) throw new Error('Cobrança não encontrada no fechamento.');
+          const chargeRow = locked.rows[0];
+
+          if (chargeRow.status !== 'paid') {
+            await client.query(
+              `UPDATE wallet_pix_charges
+               SET status = 'paid',
+                   end_to_end_id = COALESCE($2, end_to_end_id),
+                   paid_at = COALESCE(paid_at, NOW()),
+                   updated_at = NOW()
+               WHERE id = $1`,
+              [chargeRow.id, endToEndId]
+            );
+
+            const gross = Number(chargeRow.amount);
+            const platformFee = Math.round(gross * 0.002 * 100) / 100;
+            const net = Math.round((gross - platformFee) * 100) / 100;
+
+            await client.query(
+              `INSERT INTO wallet_sales
+               (reseller_id, product_id, buyer_phone, product_code,
+                gross_amount, efi_fee, platform_fee, net_amount,
+                pix_charge_id, efi_fee_confirmed)
+               VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8,FALSE)
+               ON CONFLICT (pix_charge_id) WHERE pix_charge_id IS NOT NULL
+               DO NOTHING`,
+              [
+                chargeRow.reseller_id,
+                chargeRow.product_id,
+                chargeRow.customer_phone,
+                chargeRow.product_code,
+                gross,
+                platformFee,
+                net,
+                chargeRow.id
+              ]
+            );
+          }
+
+          await client.query('COMMIT');
+        } catch (txErr) {
+          await client.query('ROLLBACK');
+          throw txErr;
+        } finally {
+          client.release();
+        }
+
+        current.status = 'paid';
+        current.end_to_end_id = endToEndId;
+      }
+    }
+
+    return res.json({
+      success:true,
+      charge:{
+        txid:current.txid,
+        amount:current.amount,
+        status:current.status,
+        endToEndId:current.end_to_end_id,
+        paidAt:current.paid_at
+      }
+    });
+  } catch (err) {
+    console.error('[WALLET PIX STATUS]', err.message);
+    return res.status(500).json({success:false,error:'Não foi possível consultar o pagamento.'});
+  }
+});
+
+
+// ===== CARTEIRA: ROTAS DO AGENTE WHATSAPP =====
+async function walletAgent(req,res) {
+  const d = await agentDevice(req,res);
+  if (!d) return null;
+  const access = agentAccess(d);
+  if (access.accessBlocked) {
+    res.status(403).json({success:false,error:'Acesso da conta bloqueado.',...access});
+    return null;
+  }
+  const accepted = await db.query(
+    "SELECT 1 FROM wallet_terms_acceptances WHERE user_id=$1 AND terms_version='1.0' LIMIT 1",
+    [d.user_id]
+  );
+  if (!accepted.rowCount) {
+    res.status(403).json({success:false,error:'Aceite os termos da Carteira no site primeiro.'});
+    return null;
+  }
+  return d;
+}
+
+app.post('/api/agent/wallet/config',async(req,res)=>{
+  try {
+    const d=await walletAgent(req,res); if(!d)return;
+    const r=await db.query(`
+      SELECT wallet_cmd_save_product,wallet_cmd_generate_charge,
+        wallet_cmd_save_credentials,wallet_cmd_list_products
+      FROM wallet_resellers WHERE user_id=$1 LIMIT 1
+    `,[d.user_id]);
+    const x=r.rows[0]||{};
+    res.json({success:true,settings:{
+      wallet_cmd_save_product:x.wallet_cmd_save_product||'',
+      wallet_cmd_generate_charge:x.wallet_cmd_generate_charge||'',
+      wallet_cmd_save_credentials:x.wallet_cmd_save_credentials||'',
+      wallet_cmd_list_products:x.wallet_cmd_list_products||''
+    }});
+  } catch(e) {
+    console.error('[AGENT WALLET CONFIG]',e);
+    res.status(500).json({success:false,error:'Erro ao consultar comandos da Carteira.'});
+  }
+});
+
+app.post('/api/agent/wallet/products',async(req,res)=>{
+  let c;
+  try {
+    const d=await walletAgent(req,res); if(!d)return;
+
+    if(!req.body?.productId) {
+      const listed=await db.query(`
+        SELECT p.slot,p.product_id,p.price,p.description
+        FROM wallet_products p
+        JOIN wallet_resellers r ON r.id=p.reseller_id
+        WHERE r.user_id=$1 AND p.active=true
+        ORDER BY p.slot
+      `,[d.user_id]);
+      const bySlot=new Map(listed.rows.map(x=>[Number(x.slot),x]));
+      const products=Array.from({length:5},(_,i)=>{
+        const x=bySlot.get(i+1);
+        return {
+          slot:i+1,occupied:!!x,
+          productId:x?.product_id||'',
+          price:x?Number(x.price).toFixed(2):'',
+          description:x?.description||''
+        };
+      });
+      return res.json({success:true,products});
+    }
+
+    const productId=String(req.body?.productId||'').trim();
+    const rawPrice=String(req.body?.price??'').trim().replace(',','.');
+    const description=String(req.body?.description||'').trim().slice(0,200);
+    if(!/^\d{1,32}$/.test(productId))
+      return res.status(400).json({success:false,error:'ID do produto inválido.'});
+    if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(rawPrice)||Number(rawPrice)<=0||Number(rawPrice)>9999999999.99)
+      return res.status(400).json({success:false,error:'Preço inválido.'});
+    const price=Number(rawPrice).toFixed(2);
+
+    c=await db.connect(); await c.query('BEGIN');
+    const rr=await c.query('SELECT id FROM wallet_resellers WHERE user_id=$1 FOR UPDATE',[d.user_id]);
+    if(!rr.rowCount) throw new Error('Carteira de revendedor não encontrada.');
+    const resellerId=rr.rows[0].id;
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[String(resellerId)]);
+    const old=await c.query(
+      'SELECT id FROM wallet_products WHERE reseller_id=$1 AND product_id=$2 LIMIT 1',
+      [resellerId,productId]
+    );
+    let saved,replaced=false;
+    if(old.rowCount) {
+      saved=(await c.query(`
+        UPDATE wallet_products SET price=$3,description=$4,active=true,updated_at=NOW()
+        WHERE reseller_id=$1 AND product_id=$2
+        RETURNING slot,product_id,price,description
+      `,[resellerId,productId,price,description])).rows[0];
+      replaced=true;
+    } else {
+      const free=await c.query(`
+        SELECT x.slot FROM generate_series(1,5) x(slot)
+        WHERE NOT EXISTS(
+          SELECT 1 FROM wallet_products p
+          WHERE p.reseller_id=$1 AND p.slot=x.slot
+        ) ORDER BY x.slot LIMIT 1
+      `,[resellerId]);
+      if(!free.rowCount) {
+        await c.query('ROLLBACK'); c.release(); c=null;
+        return res.status(409).json({success:false,error:'Os cinco espaços já estão ocupados. Atualize um produto usando o mesmo ID.'});
+      }
+      saved=(await c.query(`
+        INSERT INTO wallet_products(reseller_id,slot,product_id,price,description,active)
+        VALUES($1,$2,$3,$4,$5,true)
+        RETURNING slot,product_id,price,description
+      `,[resellerId,free.rows[0].slot,productId,price,description])).rows[0];
+    }
+    await c.query('COMMIT');
+    res.json({success:true,replaced,product:{
+      slot:Number(saved.slot),productId:saved.product_id,
+      price:Number(saved.price).toFixed(2),description:saved.description||''
+    }});
+  } catch(e) {
+    if(c) await c.query('ROLLBACK').catch(()=>{});
+    console.error('[AGENT WALLET PRODUCT]',e);
+    res.status(500).json({success:false,error:e.message==='Carteira de revendedor não encontrada.'?e.message:'Não foi possível salvar o produto.'});
+  } finally { if(c)c.release(); }
+});
+
+app.post('/api/agent/wallet/charges',async(req,res)=>{
+  try {
+    const d=await walletAgent(req,res); if(!d)return;
+    const productId=String(req.body?.productId||'').trim();
+    const customerJid=String(req.body?.customerJid||'').trim();
+    if(!/^\d{1,32}$/.test(productId))
+      return res.status(400).json({success:false,error:'ID do produto inválido.'});
+    if(!customerJid || customerJid.length>180)
+      return res.status(400).json({success:false,error:'Cliente inválido.'});
+
+    const found=await db.query(`
+      SELECT p.id AS product_uuid,p.product_id,p.price,p.description,r.id AS reseller_id
+      FROM wallet_products p
+      JOIN wallet_resellers r ON r.id=p.reseller_id
+      WHERE r.user_id=$1 AND p.product_id=$2 AND p.active=true
+      LIMIT 1
+    `,[d.user_id,productId]);
+    if(!found.rowCount)
+      return res.status(404).json({success:false,error:'Produto não encontrado ou inativo.'});
+
+    const product=found.rows[0];
+    const efi= require('./wallet-efi');
+    const charge=await efi.createCharge({
+      amount:Number(product.price),
+      description:`Produto ${product.product_id} - ZuckerBots`
+    });
+    if(!charge?.txid || !charge?.pixCopyPaste)
+      throw new Error('A Efí não retornou os dados completos da cobrança.');
+
+    const phone=customerJid.split('@')[0].replace(/\D/g,'').slice(0,30)||null;
+    await db.query(`
+      INSERT INTO wallet_pix_charges
+        (reseller_id,product_id,customer_phone,customer_name,amount,txid,
+         loc_id,pix_copy_paste,qr_code_image,status,expires_at,created_at,updated_at)
+      VALUES($1,$2,$3,NULL,$4,$5,$6,$7,$8,'pending',$9,NOW(),NOW())
+    `,[
+      product.reseller_id,product.product_uuid,phone,Number(product.price),
+      charge.txid,charge.locId||charge.loc_id||null,
+      charge.pixCopyPaste,charge.qrCodeImage||null,charge.expiresAt||null
+    ]);
+    res.json({success:true,charge:{
+      txid:charge.txid,amount:Number(product.price),
+      pixCopyPaste:charge.pixCopyPaste,
+      qrCodeImage:charge.qrCodeImage||null,
+      expiresAt:charge.expiresAt||null
+    }});
+  } catch(e) {
+    console.error('[AGENT WALLET CHARGE]',e);
+    res.status(500).json({success:false,error:e.message||'Não foi possível gerar a cobrança Pix.'});
+  }
+});
+
+app.post('/api/agent/wallet/charges/status',async(req,res)=>{
+  try {
+    const d=await walletAgent(req,res); if(!d)return;
+    const txid=String(req.body?.txid||'').trim();
+    if(!txid || txid.length>100)
+      return res.status(400).json({success:false,error:'TXID inválido.'});
+    const r=await db.query(`
+      SELECT c.status
+      FROM wallet_pix_charges c
+      JOIN wallet_resellers w ON w.id=c.reseller_id
+      WHERE c.txid=$1 AND w.user_id=$2
+      LIMIT 1
+    `,[txid,d.user_id]);
+    if(!r.rowCount)
+      return res.status(404).json({success:false,error:'Cobrança não encontrada.'});
+    res.json({success:true,status:r.rows[0].status==='paid'?'paid':r.rows[0].status});
+  } catch(e) {
+    console.error('[AGENT WALLET CHARGE STATUS]',e);
+    res.status(500).json({success:false,error:'Erro ao consultar pagamento.'});
+  }
+});
+// ===== FIM CARTEIRA: ROTAS DO AGENTE =====
+
+
 app.listen(Number(process.env.PORT||3000),'127.0.0.1',()=>{
   console.log('ZuckerBots API online.');
 });
