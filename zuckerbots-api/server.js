@@ -1182,13 +1182,18 @@ app.put('/api/divulgacao-settings',authPanel,async(req,res)=>{
     const config=b.divulgacao_config&&typeof b.divulgacao_config==='object'?b.divulgacao_config:{sections:[]};
     const commands=Array.isArray(b.divulgacao_commands)?b.divulgacao_commands:[];
     const r=await db.query(
-      `UPDATE bot_settings SET divulgacao_enabled=$2,
-       divulgacao_config=$3::jsonb,divulgacao_commands=$4::jsonb,
-       divulgacao_updated_at=NOW(),updated_at=NOW()
-       WHERE user_id=$1 RETURNING updated_at`,
+      `INSERT INTO bot_settings
+       (user_id,divulgacao_enabled,divulgacao_config,divulgacao_commands,divulgacao_updated_at,updated_at)
+       VALUES ($1,$2,$3::jsonb,$4::jsonb,NOW(),NOW())
+       ON CONFLICT (user_id) DO UPDATE SET
+         divulgacao_enabled=EXCLUDED.divulgacao_enabled,
+         divulgacao_config=EXCLUDED.divulgacao_config,
+         divulgacao_commands=EXCLUDED.divulgacao_commands,
+         divulgacao_updated_at=NOW(),
+         updated_at=NOW()
+       RETURNING updated_at`,
       [req.account.id,b.divulgacao_enabled===true,JSON.stringify(config),JSON.stringify(commands)]
     );
-    if(!r.rowCount)return res.status(404).json({error:'Configurações não encontradas.'});
     res.json({success:true,updated_at:r.rows[0].updated_at});
   }catch(e){
     console.error('[DIVULGACAO SETTINGS PUT]',e);
@@ -1209,6 +1214,201 @@ app.get('/api/divulgacao-logs',authPanel,async(req,res)=>{
   }catch(e){
     console.error('[DIVULGACAO LOGS GET]',e);
     res.status(500).json({error:'Erro ao carregar histórico.'});
+  }
+});
+
+
+app.get('/api/wallet/terms/status',authPanel,async(req,res)=>{
+  try{
+    const r=await db.query(
+      `SELECT terms_version,accepted_at
+       FROM wallet_terms_acceptances
+       WHERE user_id=$1
+       ORDER BY accepted_at DESC`,
+      [req.account.id]
+    );
+    res.json({
+      success:true,
+      acceptances:r.rows,
+      accepted:r.rows.some(x=>x.terms_version==='1.0')
+    });
+  }catch(e){
+    console.error('[WALLET TERMS STATUS]',e);
+    res.status(500).json({error:'Erro ao consultar aceite dos termos.'});
+  }
+});
+
+app.post('/api/wallet/terms/accept',authPanel,async(req,res)=>{
+  try{
+    const version=String(req.body?.version||'');
+    if(version!=='1.0')
+      return res.status(400).json({success:false,error:'Versão dos termos inválida.'});
+
+    await db.query(
+      `INSERT INTO wallet_terms_acceptances
+       (user_id,terms_version,ip_address,user_agent)
+       VALUES($1,$2,$3,$4)
+       ON CONFLICT(user_id,terms_version) DO NOTHING`,
+      [
+        req.account.id,
+        version,
+        req.ip || null,
+        String(req.headers['user-agent']||'').slice(0,1000) || null
+      ]
+    );
+
+    await db.query(
+      `INSERT INTO wallet_resellers (user_id,terms_version)
+       VALUES($1,$2)
+       ON CONFLICT(user_id) DO UPDATE
+       SET terms_version=EXCLUDED.terms_version,updated_at=NOW()`,
+      [req.account.id,version]
+    );
+
+    res.json({success:true,accepted:true,version});
+  }catch(e){
+    console.error('[WALLET TERMS ACCEPT]',e);
+    res.status(500).json({success:false,error:'Não foi possível registrar o aceite.'});
+  }
+});
+
+
+app.get('/api/wallet/pix',authPanel,async(req,res)=>{
+  try{
+    const accepted=await db.query(
+      `SELECT 1 FROM wallet_terms_acceptances
+       WHERE user_id=$1 AND terms_version='1.0'`,
+      [req.account.id]
+    );
+    if(!accepted.rowCount)
+      return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
+
+    const r=await db.query(
+      `SELECT pix_holder,pix_key_last4,pix_updated_at
+       FROM wallet_resellers WHERE user_id=$1 LIMIT 1`,
+      [req.account.id]
+    );
+    const row=r.rows[0];
+    res.json({
+      success:true,
+      registered:!!(row && row.pix_key_last4),
+      holder:row?.pix_holder||null,
+      pixKeyMasked:row?.pix_key_last4 ? '****'+row.pix_key_last4 : null,
+      updatedAt:row?.pix_updated_at||null
+    });
+  }catch(e){
+    console.error('[WALLET PIX GET]',e);
+    res.status(500).json({success:false,error:'Erro ao consultar dados Pix.'});
+  }
+});
+
+app.post('/api/wallet/pix',authPanel,async(req,res)=>{
+  try{
+    const accepted=await db.query(
+      `SELECT 1 FROM wallet_terms_acceptances
+       WHERE user_id=$1 AND terms_version='1.0'`,
+      [req.account.id]
+    );
+    if(!accepted.rowCount)
+      return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
+
+    const holder=String(req.body?.holder||'').trim();
+    const pixKey=String(req.body?.pixKey||'').trim();
+    const confirm=String(req.body?.confirmPixKey||'').trim();
+
+    if(holder.length<2 || holder.length>120)
+      return res.status(400).json({success:false,error:'Informe o nome completo do titular.'});
+    if(!pixKey || pixKey.length>200)
+      return res.status(400).json({success:false,error:'Chave Pix invalida.'});
+    if(pixKey!==confirm)
+      return res.status(400).json({success:false,error:'As chaves Pix nao conferem.'});
+
+    const secret=process.env.WALLET_PIX_ENCRYPTION_KEY||'';
+    if(!/^[a-fA-F0-9]{64}$/.test(secret))
+      return res.status(503).json({success:false,error:'Criptografia Pix nao configurada corretamente.'});
+
+    const iv=crypto.randomBytes(12);
+    const cipher=crypto.createCipheriv('aes-256-gcm',Buffer.from(secret,'hex'),iv);
+    const encrypted=Buffer.concat([cipher.update(pixKey,'utf8'),cipher.final()]);
+    const tag=cipher.getAuthTag();
+
+    await db.query(
+      `INSERT INTO wallet_resellers
+       (user_id,terms_version,pix_holder,pix_key_ciphertext,pix_key_iv,pix_key_tag,pix_key_last4,pix_updated_at)
+       VALUES($1,'1.0',$2,$3,$4,$5,$6,NOW())
+       ON CONFLICT(user_id) DO UPDATE SET
+       pix_holder=EXCLUDED.pix_holder,
+       pix_key_ciphertext=EXCLUDED.pix_key_ciphertext,
+       pix_key_iv=EXCLUDED.pix_key_iv,
+       pix_key_tag=EXCLUDED.pix_key_tag,
+       pix_key_last4=EXCLUDED.pix_key_last4,
+       pix_updated_at=NOW(),
+       updated_at=NOW()`,
+      [req.account.id,holder,encrypted.toString('base64'),iv.toString('base64'),tag.toString('base64'),pixKey.slice(-4)]
+    );
+
+    res.json({success:true,message:'Dados Pix salvos com seguranca.',holder,pixKeyMasked:'****'+pixKey.slice(-4)});
+  }catch(e){
+    console.error('[WALLET PIX SAVE]',e);
+    res.status(500).json({success:false,error:'Nao foi possivel salvar os dados Pix.'});
+  }
+});
+
+
+app.get('/api/wallet/settings',authPanel,async(req,res)=>{
+  try{
+    const accepted=await db.query(
+      `SELECT 1 FROM wallet_terms_acceptances WHERE user_id=$1 AND terms_version='1.0'`,
+      [req.account.id]
+    );
+    if(!accepted.rowCount) return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
+
+    const r=await db.query(
+      `SELECT wallet_cmd_save_product,wallet_cmd_generate_charge,wallet_cmd_save_credentials
+       FROM wallet_resellers WHERE user_id=$1 LIMIT 1`,
+      [req.account.id]
+    );
+    const row=r.rows[0]||{};
+    res.json({success:true,settings:{
+      wallet_cmd_save_product:row.wallet_cmd_save_product||'',
+      wallet_cmd_generate_charge:row.wallet_cmd_generate_charge||'',
+      wallet_cmd_save_credentials:row.wallet_cmd_save_credentials||''
+    }});
+  }catch(e){
+    console.error('[WALLET SETTINGS GET]',e);
+    res.status(500).json({success:false,error:'Erro ao consultar configuracoes.'});
+  }
+});
+
+app.post('/api/wallet/settings',authPanel,async(req,res)=>{
+  try{
+    const accepted=await db.query(
+      `SELECT 1 FROM wallet_terms_acceptances WHERE user_id=$1 AND terms_version='1.0'`,
+      [req.account.id]
+    );
+    if(!accepted.rowCount) return res.status(403).json({success:false,error:'Aceite os termos primeiro.'});
+
+    const allowed={
+      wallet_cmd_save_product:'wallet_cmd_save_product',
+      wallet_cmd_generate_charge:'wallet_cmd_generate_charge',
+      wallet_cmd_save_credentials:'wallet_cmd_save_credentials'
+    };
+    const key=String(req.body?.key||'');
+    const value=String(req.body?.value||'').trim().replace(/^\/+/,'');
+    const column=allowed[key];
+    if(!column) return res.status(400).json({success:false,error:'Configuracao invalida.'});
+    if(!value || value.length>40) return res.status(400).json({success:false,error:'Informe um comando valido (ate 40 caracteres).'});
+
+    await db.query(
+      `INSERT INTO wallet_resellers (user_id,terms_version,${column})
+       VALUES($1,'1.0',$2)
+       ON CONFLICT(user_id) DO UPDATE SET ${column}=EXCLUDED.${column},updated_at=NOW()`,
+      [req.account.id,value]
+    );
+    res.json({success:true,key,value,message:'Comando salvo na sua conta.'});
+  }catch(e){
+    console.error('[WALLET SETTINGS SAVE]',e);
+    res.status(500).json({success:false,error:'Nao foi possivel salvar o comando.'});
   }
 });
 

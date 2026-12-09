@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>ZuckerBots - Carteira</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;padding:20px;background:#080808;color:#fff}
+main{max-width:750px;margin:25px auto}
+header,.panel{background:#141414;border:1px solid #303030;border-radius:15px;padding:22px;margin-bottom:18px}
+h1 span{color:#ff3030}
+h2{font-size:18px}
+p,li{color:#bbb;line-height:1.7;font-size:14px}
+.terms{height:390px;overflow-y:auto;background:#090909;border:1px solid #383838;border-radius:10px;padding:18px;margin:18px 0}
+button{width:100%;padding:15px;border:0;border-radius:9px;background:#b90000;color:white;font-weight:bold;cursor:pointer}
+button:disabled{background:#444;color:#999;cursor:not-allowed}
+#status{color:#aaa;font-size:13px;line-height:1.6}
+.back{display:inline-block;color:#ff5555;text-decoration:none;margin-bottom:18px}
+
+#walletDashboard{display:none;margin-top:20px}
+.wallet-head{padding:22px;border:1px solid #7545c7;border-radius:16px;background:linear-gradient(135deg,#171022,#24113b);box-shadow:0 0 18px #792cff22}
+.wallet-head h2{color:#c69aff;margin:0 0 8px}
+.wallet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:16px 0}
+.wallet-card{background:#17131f;border:1px solid #493064;border-radius:13px;padding:16px}
+.wallet-card small{color:#b7a6c9}
+.wallet-card strong{display:block;font-size:22px;color:#d4b2ff;margin-top:8px}
+.wallet-section{background:#17131f;border:1px solid #493064;border-radius:13px;padding:17px;margin-top:14px}
+.wallet-section h3{color:#c69aff;margin:0 0 12px}
+.wallet-muted{color:#a99bb8;font-size:13px}
+.wallet-slot{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #332641}
+.wallet-slot:last-child{border-bottom:0}
+.wallet-tag{color:#c69aff}
+.wallet-action{background:#7545c7;color:white;border:0;border-radius:9px;padding:11px 16px;margin-top:10px}
+@media(max-width:480px){.wallet-head{padding:17px}.wallet-card strong{font-size:19px}}
+
+
+/* NEON CYBERPUNK WALLET */
+body {
+  background:
+    radial-gradient(ellipse at 15% 5%, #39007855, transparent 38%),
+    radial-gradient(ellipse at 90% 35%, #001c6655, transparent 35%),
+    #05030b !important;
+}
+#walletDashboard {
+  color: #f5eaff;
+}
+#walletDashboard .wallet-head {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #a000ff;
+  background: linear-gradient(125deg,#10001f,#240052 48%,#07152f);
+  box-shadow: 0 0 12px #a000ff99, 0 0 35px #7200ff66, inset 0 0 25px #8c00ff22;
+}
+#walletDashboard .wallet-head:after {
+  content: "";
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  right: -65px;
+  top: -85px;
+  border-radius: 50%;
+  background: #a000ff;
+  filter: blur(75px);
+  opacity: .55;
+  pointer-events: none;
+}
+#walletDashboard .wallet-head h2 {
+  color: #fff;
+  text-shadow: 0 0 5px #fff, 0 0 14px #bd00ff, 0 0 28px #8a00ff;
+}
+#walletDashboard .wallet-tag {
+  color: #54eaff;
+  text-shadow: 0 0 9px #00d9ff;
+}
+#walletDashboard .wallet-card {
+  background: linear-gradient(145deg,#10091b,#090d1c);
+  border: 1px solid #792cff;
+  box-shadow: 0 0 9px #7c00ff55, inset 0 0 15px #6400ff18;
+  transition: .25s ease;
+}
+#walletDashboard .wallet-card strong {
+  color: #e8c4ff;
+  text-shadow: 0 0 8px #a000ff, 0 0 18px #7900ff;
+}
+#walletDashboard .wallet-section {
+  background: linear-gradient(145deg,#0d0815,#080b17);
+  border: 1px solid #6920b5;
+  box-shadow: 0 0 12px #6800ff44, inset 0 0 20px #4c00a015;
+}
+#walletDashboard .wallet-section h3 {
+  color: #dc9cff;
+  text-shadow: 0 0 7px #a000ff, 0 0 15px #7800ff;
+}
+#walletDashboard .wallet-muted {
+  color: #b9a9d2;
+}
+#walletDashboard .wallet-slot {
+  border-bottom: 1px solid #542080;
+}
+#walletDashboard .wallet-action {
+  background: linear-gradient(90deg,#7600ff,#b000ff,#5b00d6);
+  color: white;
+  border: 1px solid #d18aff;
+  box-shadow: 0 0 10px #9b00ff, 0 0 22px #7200ff88;
+  text-shadow: 0 0 5px white;
+}
+#walletDashboard .wallet-action:disabled {
+  opacity: .55;
+  box-shadow: none;
+}
+#walletDashboard .wallet-card:hover {
+  border-color: #00dfff;
+  box-shadow: 0 0 12px #00dfff66, 0 0 25px #8a00ff55;
+}
+@keyframes walletNeonPulse {
+  0%,100% { box-shadow: 0 0 10px #8b00ff77, 0 0 25px #6500ff33; }
+  50% { box-shadow: 0 0 17px #b000ffbb, 0 0 38px #7600ff77; }
+}
+#walletDashboard .wallet-head {
+  animation: walletNeonPulse 3s ease-in-out infinite;
+}
+
+
+/* WALLET NAVIGATION TABS */
+.wallet-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 18px 0;
+}
+.wallet-tab {
+  padding: 14px 8px;
+  border: 1px solid #6320a8;
+  border-radius: 11px;
+  color: #c9a7e8;
+  background: #10091b;
+  font-weight: bold;
+  font-size: 12px;
+  letter-spacing: .5px;
+  box-shadow: inset 0 0 12px #7600ff18;
+}
+.wallet-tab.active {
+  color: #fff;
+  border-color: #d18aff;
+  background: linear-gradient(110deg,#5700b8,#9700ff,#4200a0);
+  box-shadow: 0 0 10px #a000ff, 0 0 24px #7900ff88;
+  text-shadow: 0 0 7px #fff;
+}
+
+
+/* WALLET FIRE SETTINGS */
+#walletSettings {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 2px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%,#7b280044,transparent 55%),
+    radial-gradient(ellipse at 90% 70%,#ff650022,transparent 45%);
+}
+#walletSettings .wallet-section {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(145deg,#160d0a,#100b0b);
+  border: 1px solid #a94d16;
+  box-shadow: 0 0 10px #ff650044,inset 0 0 18px #ff8c0010;
+}
+#walletSettings .wallet-section h3 {
+  color: #ffd36a;
+  text-shadow: 0 0 7px #ff8c00,0 0 17px #ff5e00;
+}
+#walletSettings .wallet-muted {
+  color: #d4bba6;
+}
+.wallet-fire-label {
+  display: block;
+  margin: 14px 0 7px;
+  color: #ffc15c;
+  font-size: 13px;
+  font-weight: bold;
+}
+.wallet-fire-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  color: #fff1d6;
+  background: #100b09;
+  border: 1px solid #d66a18;
+  border-radius: 9px;
+  outline: none;
+  box-shadow: inset 0 0 10px #ff700018,0 0 8px #ff700033;
+}
+.wallet-fire-input:focus {
+  border-color: #ffd34f;
+  box-shadow: 0 0 8px #ff9d00,0 0 18px #ff650066;
+}
+.wallet-fire-input::placeholder {
+  color: #8e7867;
+}
+.wallet-fire-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wallet-fire-particles span {
+  position: absolute;
+  bottom: -15px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffb52e;
+  box-shadow: 0 0 7px 2px #ff7100,0 0 15px #ff3d00;
+  opacity: 0;
+  animation: walletFireRise 12s linear infinite;
+}
+.wallet-fire-particles span:nth-child(1) {left:8%;animation-delay:0s}
+.wallet-fire-particles span:nth-child(2) {left:19%;animation-delay:3s}
+.wallet-fire-particles span:nth-child(3) {left:31%;animation-delay:6s}
+.wallet-fire-particles span:nth-child(4) {left:43%;animation-delay:1s}
+.wallet-fire-particles span:nth-child(5) {left:56%;animation-delay:8s}
+.wallet-fire-particles span:nth-child(6) {left:68%;animation-delay:4s}
+.wallet-fire-particles span:nth-child(7) {left:79%;animation-delay:10s}
+.wallet-fire-particles span:nth-child(8) {left:91%;animation-delay:5s}
+.wallet-fire-particles span:nth-child(9) {left:14%;animation-delay:7s}
+.wallet-fire-particles span:nth-child(10) {left:37%;animation-delay:9s}
+.wallet-fire-particles span:nth-child(11) {left:73%;animation-delay:2s}
+.wallet-fire-particles span:nth-child(12) {left:96%;animation-delay:11s}
+@keyframes walletFireRise {
+  0% {transform:translateY(0) scale(.5);opacity:0}
+  15% {opacity:.8}
+  85% {opacity:.5}
+  100% {transform:translateY(-650px) scale(1.3);opacity:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  .wallet-fire-particles span {animation:none;display:none}
+}
+
+
+/* WALLET WHITE FIRE HEADER */
+#walletDashboard.fire-mode .wallet-head {
+  border-color: #fff0c2;
+  background:
+    radial-gradient(ellipse at 50% 0%,#ff9d0033,transparent 65%),
+    linear-gradient(125deg,#211006,#321700 48%,#17100a);
+  box-shadow: 0 0 12px #fff2c966,0 0 28px #ff8c0088,inset 0 0 25px #ffb52e22;
+}
+#walletDashboard.fire-mode .wallet-head h2 {
+  color: #fff;
+  text-shadow: 0 0 4px #fff,0 0 10px #fff2c9,0 0 22px #ffb52e,0 0 38px #ff7200;
+}
+#walletDashboard.fire-mode .wallet-head .wallet-muted {
+  color: #ffe6c1;
+  text-shadow: 0 0 8px #ff8c00;
+}
+#walletDashboard.fire-mode .wallet-head .wallet-tag {
+  color: #fff5d6;
+  text-shadow: 0 0 6px #fff,0 0 15px #ffae00;
+}
+
+
+/* WALLET PURE WHITE HEADER FIX */
+#walletDashboard.fire-mode .wallet-head {
+  border: 1px solid #ffffff !important;
+  background: linear-gradient(135deg,#090909,#17120e,#090909) !important;
+  box-shadow: 0 0 5px #ffffff, 0 0 14px #ffffffaa,
+              0 0 28px #ff8c0044, inset 0 0 20px #ffffff12 !important;
+  animation: none !important;
+}
+#walletDashboard.fire-mode .wallet-head h2 {
+  color: #ffffff !important;
+  text-shadow: 0 0 4px #ffffff, 0 0 10px #ffffff,
+               0 0 22px #ffffffcc !important;
+}
+#walletDashboard.fire-mode .wallet-head .wallet-muted {
+  color: #eeeeee !important;
+  text-shadow: 0 0 7px #ffffff88 !important;
+}
+#walletDashboard.fire-mode .wallet-head .wallet-tag {
+  color: #ffffff !important;
+  text-shadow: 0 0 5px #ffffff, 0 0 12px #ffffff !important;
+}
+#walletDashboard.fire-mode .wallet-head:after {
+  background: #ffffff !important;
+  opacity: .18 !important;
+  filter: blur(85px) !important;
+}
+#walletDashboard.fire-mode .wallet-tabs .wallet-tab.active {
+  color: #fff !important;
+  border-color: #ffbd55 !important;
+  background: linear-gradient(100deg,#7c2800,#e87500,#a34200) !important;
+  box-shadow: 0 0 10px #ff8500, 0 0 22px #ff650088 !important;
+}
+
+
+/* WALLET GLOBAL WHITE BRAND HEADER */
+#walletDashboard .wallet-head {
+  border: 1px solid #ffffff !important;
+  background: linear-gradient(135deg,#080808,#151515,#080808) !important;
+  box-shadow: 0 0 6px #ffffff,
+              0 0 15px #ffffffaa,
+              0 0 30px #ffffff55,
+              inset 0 0 22px #ffffff12 !important;
+  animation: none !important;
+}
+#walletDashboard .wallet-head h2 {
+  color: #ffffff !important;
+  text-shadow: 0 0 5px #ffffff,
+               0 0 13px #ffffffcc,
+               0 0 25px #ffffff88 !important;
+}
+#walletDashboard .wallet-head .wallet-muted,
+#walletDashboard .wallet-head .wallet-tag {
+  color: #ffffff !important;
+  text-shadow: 0 0 7px #ffffff99 !important;
+}
+#walletDashboard .wallet-head:after {
+  background: #ffffff !important;
+  opacity: .12 !important;
+}
+#walletDashboard .wallet-head .brand-z {
+  color: #ff3030 !important;
+  text-shadow: 0 0 5px #ff0000,
+               0 0 13px #ff0000,
+               0 0 24px #ff0000 !important;
+}
+#walletDashboard .wallet-head .brand-b {
+  color: #39ff79 !important;
+  text-shadow: 0 0 5px #00ff55,
+               0 0 13px #00ff55,
+               0 0 24px #00ff55 !important;
+}
+
+
+/* Neon verde escuro da carteira */
+#walletDashboard h2,
+#walletDashboard.fire-mode h2 {
+  color: #15966b;
+  text-shadow:
+    0 0 3px rgba(21,150,107,.65),
+    0 0 9px rgba(10,110,75,.45),
+    0 0 18px rgba(5,75,50,.3);
+}
+
+/* Preserva as cores da marca */
+#walletDashboard h2 .brand-z {
+  color: #ff3030;
+  text-shadow: 0 0 8px rgba(255,48,48,.55);
+}
+
+#walletDashboard h2 .brand-b {
+  color: #19b875;
+  text-shadow: 0 0 8px rgba(25,184,117,.55);
+}
+
+
+/* WALLET DARK GREEN NEON FINAL */
+
+/* WALLET DARK GREEN NEON FINAL */
+#walletDashboard .wallet-head,
+#walletDashboard.fire-mode .wallet-head {
+  border: 1px solid #087a50 !important;
+  background: linear-gradient(135deg,#04140e,#09251a,#06170f) !important;
+  box-shadow: 0 0 7px #087a5066, 0 0 18px #064d3588,
+              inset 0 0 20px #087a5018 !important;
+}
+
+#walletDashboard .wallet-head h2,
+#walletDashboard.fire-mode .wallet-head h2 {
+  color: #087f55 !important;
+  text-shadow: 0 0 3px #087f55,
+               0 0 9px #08704c,
+               0 0 18px #064d35 !important;
+}
+
+#walletDashboard .wallet-head h2 .brand-z,
+#walletDashboard.fire-mode .wallet-head h2 .brand-z {
+  color: #ff3030 !important;
+  text-shadow: 0 0 5px #a51d1d !important;
+}
+
+#walletDashboard .wallet-head h2 .brand-b,
+#walletDashboard.fire-mode .wallet-head h2 .brand-b {
+  color: #19a86c !important;
+  text-shadow: 0 0 5px #087a50 !important;
+}
+
+#walletDashboard .wallet-head .wallet-muted,
+#walletDashboard .wallet-head .wallet-tag,
+#walletDashboard.fire-mode .wallet-head .wallet-muted,
+#walletDashboard.fire-mode .wallet-head .wallet-tag {
+  color: #16865e !important;
+  text-shadow: 0 0 5px #07583d !important;
+}
+
+#walletDashboard .wallet-head:after,
+#walletDashboard.fire-mode .wallet-head:after {
+  background: #087a50 !important;
+  opacity: .08 !important;
+  filter: blur(85px) !important;
+}
+
+
+/* WALLET HEADER WHITE TEXT GREEN NEON */
+
+/* WALLET HEADER WHITE TEXT GREEN NEON */
+#walletDashboard .wallet-head h2,
+#walletDashboard.fire-mode .wallet-head h2 {
+  color: #f2fff9 !important;
+  text-shadow: 0 0 4px #087f55,
+               0 0 10px #08704c,
+               0 0 20px #064d35 !important;
+}
+
+#walletDashboard .wallet-head h2 .brand-z,
+#walletDashboard.fire-mode .wallet-head h2 .brand-z {
+  color: #ff3030 !important;
+  text-shadow: 0 0 6px #a51d1d !important;
+}
+
+#walletDashboard .wallet-head h2 .brand-b,
+#walletDashboard.fire-mode .wallet-head h2 .brand-b {
+  color: #19b875 !important;
+  text-shadow: 0 0 6px #087a50 !important;
+}
+
+#walletDashboard .wallet-head .wallet-muted,
+#walletDashboard .wallet-head .wallet-tag,
+#walletDashboard.fire-mode .wallet-head .wallet-muted,
+#walletDashboard.fire-mode .wallet-head .wallet-tag {
+  color: #eeeeee !important;
+  text-shadow: 0 0 5px #07583d !important;
+}
+
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="inicio.html">← Voltar ao painel</a>
+
+<header>
+<h1>Zucker<span>Bots</span> | Carteira</h1>
+<p>Comece a vender seus próprios produtos utilizando a estrutura automatizada do ZuckerBots.</p>
+</header>
+
+<section class="panel">
+<h2>Bem-vindo à Carteira de Revendedor!</h2>
+<p>Antes de começar, precisamos que você leia e aceite os Termos de Usuário. Role o documento até o final para liberar a opção de aceite.</p>
+
+<div class="terms" id="terms">
+<h2>TERMOS DE USUÁRIO — CARTEIRA ZUCKERBOTS</h2>
+
+<h3>1. Sobre a Carteira</h3>
+<p>A Carteira ZuckerBots permite que usuários cadastrados utilizem os recursos da plataforma para anunciar e comercializar seus próprios produtos, automatizando o atendimento, a cobrança e a entrega digital.</p>
+
+<h3>2. Responsabilidade do revendedor</h3>
+<p>O revendedor é responsável pelos produtos anunciados, pela legitimidade de sua comercialização, pela exatidão das descrições e pela qualidade e validade das credenciais entregues aos compradores.</p>
+<p>É proibido cadastrar produtos ilegais, fraudulentos, obtidos sem autorização ou que violem direitos de terceiros.</p>
+
+<h3>3. Produtos e credenciais</h3>
+<p>O revendedor poderá cadastrar até cinco comandos de produtos e até cinco comandos para organizar suas credenciais, respeitando os limites e formatos disponibilizados pelo ZuckerBots.</p>
+<p>O revendedor deve manter suas informações atualizadas e garantir que cada credencial anunciada esteja disponível para entrega.</p>
+
+<h3>4. Pagamentos</h3>
+<p>Os pagamentos serão processados pela integração com a Efí. Um pedido somente será considerado pago após a confirmação válida do provedor de pagamento.</p>
+<p>A entrega automática das credenciais ocorrerá após a confirmação do pagamento, conforme o funcionamento da plataforma.</p>
+
+<h3>5. Comissão e taxas</h3>
+<p>Sobre cada venda será aplicada uma comissão de 0,20% sobre o valor bruto, referente ao uso da plataforma, além da taxa efetivamente cobrada pela Efí na transação.</p>
+<p>O valor líquido será calculado após a dedução dessas cobranças. As taxas e o valor estimado disponível para saque deverão ser apresentados de forma transparente ao revendedor.</p>
+
+<h3>6. Saldo e saques</h3>
+<p>As vendas confirmadas serão registradas na carteira. A disponibilidade para saque dependerá da confirmação dos pagamentos, da análise de eventuais disputas ou reembolsos e das regras operacionais informadas pela plataforma.</p>
+<p>O revendedor deverá fornecer dados corretos para receber seus valores. Prazos, limites e procedimentos de saque serão apresentados antes da disponibilização dessa função.</p>
+
+<h3>7. Reembolsos e disputas</h3>
+<p>Em caso de contestação, suspeita de fraude, pagamento revertido ou solicitação de reembolso, os valores relacionados poderão ficar temporariamente indisponíveis até a análise e resolução do caso.</p>
+<p>O revendedor é responsável por colaborar com informações que comprovem a legitimidade da venda e a entrega do produto.</p>
+
+<h3>8. Uso adequado da plataforma</h3>
+<p>É proibido utilizar a Carteira para fraudes, lavagem de dinheiro, falsificação de comprovantes, manipulação de pagamentos, violação de sistemas ou qualquer atividade ilícita.</p>
+<p>O ZuckerBots poderá suspender recursos ou acessos diante de indícios de abuso, fraude ou violação destes termos, observada a legislação aplicável.</p>
+
+<h3>9. Dados e segurança</h3>
+<p>Os dados necessários à operação da carteira, aos pagamentos e à prevenção de fraudes poderão ser tratados para executar os serviços, cumprir obrigações legais e proteger usuários e plataforma, conforme a legislação de proteção de dados aplicável.</p>
+<p>O revendedor deve proteger seu acesso à conta e não compartilhar credenciais administrativas com terceiros.</p>
+
+<h3>10. Disponibilidade do serviço</h3>
+<p>O ZuckerBots busca manter os recursos disponíveis, mas podem ocorrer manutenções, falhas técnicas ou indisponibilidades de serviços externos, incluindo o provedor de pagamentos.</p>
+
+<h3>11. Alterações dos termos</h3>
+<p>Estes termos poderão ser atualizados. Alterações relevantes deverão ser apresentadas ao usuário para nova leitura e aceitação quando necessário.</p>
+
+<h3>12. Aceitação</h3>
+<p>Ao aceitar estes termos, o usuário declara que leu e compreendeu as condições de utilização da Carteira de Revendedor ZuckerBots e concorda em cumprir as responsabilidades aqui descritas.</p>
+
+<p><strong>Fim dos Termos de Usuário.</strong></p>
+</div>
+
+<label>
+<input type="checkbox" id="accept" disabled>
+ Li e aceito os Termos de Usuário da Carteira ZuckerBots.
+</label>
+
+<br><br>
+<button id="continue" disabled>ACEITAR E CONTINUAR</button>
+<p id="status">Role até o final dos termos para liberar o aceite.</p>
+</section>
+
+<section id="walletDashboard">
+  <div class="wallet-head">
+    <h2>CARTEIRA <span class="brand-z">Z</span>ucker<span class="brand-b">B</span>ots</h2>
+    <p class="wallet-muted">Seu negocio de revenda em um so lugar.</p>
+    <span class="wallet-tag">PAINEL DO REVENDEDOR</span>
+  </div>
+
+
+  <div class="wallet-tabs">
+    <button type="button" id="walletOverviewTab" class="wallet-tab active" onclick="showWalletTab('overview')">VISÃO GERAL</button>
+    <button type="button" id="walletSettingsTab" class="wallet-tab" onclick="showWalletTab('settings')">CONFIGURAÇÕES</button>
+  </div>
+<div id="walletOverview">
+  <div class="wallet-grid">
+    <div class="wallet-card"><small>Saldo disponivel</small><strong>R$ —</strong></div>
+    <div class="wallet-card"><small>Total recebido</small><strong>R$ —</strong></div>
+    <div class="wallet-card"><small>Vendas realizadas</small><strong>—</strong></div>
+    <div class="wallet-card"><small>Pagamentos pendentes</small><strong>—</strong></div>
+  </div>
+
+  <div class="wallet-section">
+    <h3>HISTORICO FINANCEIRO</h3>
+    <p class="wallet-muted">Suas vendas e movimentacoes aparecerao aqui.</p>
+    <p> Nenhuma movimentacao registrada.</p>
+  </div>
+
+  <div class="wallet-section">
+    <h3>SAQUES</h3>
+    <p class="wallet-muted">A area de solicitacao de saque sera disponibilizada apos a integracao financeira.</p>
+    <button class="wallet-action" type="button" disabled>SAQUES EM BREVE</button>
+  </div>
+</div>
+
+<div id="walletSettings" style="display:none">
+  <div class="wallet-fire-particles">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="wallet-section">
+    <h3>CONFIGURACOES DA REVENDA</h3>
+    <p class="wallet-muted">
+      Configure aqui os tres comandos principais da sua revenda.
+      Eles organizam o cadastro dos produtos, a exibicao do catalogo e o armazenamento
+      das credenciais. Escolha nomes faceis de lembrar e diferentes entre si.
+    </p>
+  </div>
+
+  <div class="wallet-section">
+
+    <h3>01 - DADOS PARA RECEBER PIX</h3>
+    <p class="wallet-muted">
+      Informe os dados do titular que recebera os pagamentos das suas vendas.
+      Confira com atencao: o nome e a chave Pix devem pertencer a pessoa que recebera o dinheiro.
+    </p>
+
+    <label class="wallet-fire-label" for="walletPixHolder">Nome completo do titular</label>
+    <input id="walletPixHolder" class="wallet-fire-input" type="text"
+      placeholder="Ex: Maria da Silva" autocomplete="name">
+
+    <label class="wallet-fire-label" for="walletPixKey">Chave Pix</label>
+    <input id="walletPixKey" class="wallet-fire-input" type="text"
+      placeholder="CPF, CNPJ, telefone, e-mail ou chave aleatoria" autocomplete="off">
+
+    <label class="wallet-fire-label" for="walletPixConfirm">Confirme sua chave Pix</label>
+    <input id="walletPixConfirm" class="wallet-fire-input" type="text"
+      placeholder="Digite novamente a mesma chave Pix" autocomplete="off">
+
+    <button type="button" onclick="validateWalletPix()"
+      style="margin-top:12px;padding:10px 20px;border:1px solid #087a50;border-radius:8px;background:#04140e;color:#dffff0;font-weight:bold;cursor:pointer">
+      SALVAR
+    </button>
+    <p id="walletPixStatus" class="wallet-muted" aria-live="polite"></p>
+  </div>
+
+  <div class="wallet-section">
+    <h3>02 - GUARDAR PRODUTOS</h3>
+    <p class="wallet-muted">
+      Cadastre um produto pelo WhatsApp usando o comando definido abaixo, seguido do ID e do valor.
+      O ID deve conter somente numeros. Informe o preco em reais com duas casas decimais.
+      Exemplo: <strong>Produto 123 15,50</strong> (comando, ID e valor).
+      Na integracao Pix, o valor sera convertido para o formato decimal exigido pela Efi, como 15.50.
+    </p>
+    <label class="wallet-fire-label" for="walletSaveProduct">Nome do comando</label>
+    <input id="walletSaveProduct" class="wallet-fire-input" type="text" placeholder="Ex: Produto">
+    <button type="button" onclick="saveWalletSetting('wallet_cmd_save_product','walletSaveProduct','walletSaveProductStatus')" style="margin-top:12px;padding:10px 20px;border:1px solid #ff9d36;border-radius:8px;background:#241306;color:#ffbd70;font-weight:bold;cursor:pointer">SALVAR</button>
+    <p id="walletSaveProductStatus" class="wallet-muted" aria-live="polite"></p>
+  </div>
+
+  <div class="wallet-section">
+    <h3>03 - GERAR COBRANCA DO PRODUTO</h3>
+    <p class="wallet-muted">
+      Este comando gera uma cobranca Pix para o produto escolhido.
+      No WhatsApp, use o comando seguido do ID numerico do produto.
+      Exemplo: <strong>Contas 123</strong> (comando e ID do produto).
+      A cobranca deve ser criada pelo valor exato cadastrado para esse ID.
+    </p>
+    <label class="wallet-fire-label" for="walletShowProduct">Nome do comando</label>
+    <input id="walletShowProduct" class="wallet-fire-input" type="text" placeholder="Ex: Contas">
+    <button type="button" onclick="saveWalletSetting('wallet_cmd_generate_charge','walletShowProduct','walletShowProductStatus')" style="margin-top:12px;padding:10px 20px;border:1px solid #ff9d36;border-radius:8px;background:#241306;color:#ffbd70;font-weight:bold;cursor:pointer">SALVAR</button>
+    <p id="walletShowProductStatus" class="wallet-muted" aria-live="polite"></p>
+  </div>
+
+  <div class="wallet-section">
+    <h3>04 - GUARDAR CREDENCIAIS</h3>
+    <p class="wallet-muted">
+      Armazene os dados de acesso vinculados a um produto.
+      No WhatsApp, use o comando seguido do ID numerico e depois informe as credenciais.
+      Exemplo: <strong>Credencial 123 usuario:senha</strong>.
+      O ID associa os dados ao produto correto para a entrega apos a confirmacao do pagamento.
+    </p>
+    <label class="wallet-fire-label" for="walletSaveCredentials">Nome do comando</label>
+    <input id="walletSaveCredentials" class="wallet-fire-input" type="text" placeholder="Ex: Credencial">
+    <button type="button" onclick="saveWalletSetting('wallet_cmd_save_credentials','walletSaveCredentials','walletSaveCredentialsStatus')" style="margin-top:12px;padding:10px 20px;border:1px solid #ff9d36;border-radius:8px;background:#241306;color:#ffbd70;font-weight:bold;cursor:pointer">SALVAR</button>
+    <p id="walletSaveCredentialsStatus" class="wallet-muted" aria-live="polite"></p>
+  </div>
+
+  <div class="wallet-section">
+    <p class="wallet-muted">
+      Por enquanto, os comandos ficam salvos somente neste navegador. A sincronizacao com sua conta e com o bot sera conectada na proxima etapa.
+    </p>
+  </div>
+</div>
+
+</section>
+
+</main>
+
+<script>
+const terms = document.getElementById("terms");
+const accept = document.getElementById("accept");
+const button = document.getElementById("continue");
+const status = document.getElementById("status");
+
+let reachedEnd = false;
+
+terms.addEventListener("scroll", () => {
+  if (terms.scrollTop + terms.clientHeight >= terms.scrollHeight - 5) {
+    reachedEnd = true;
+    accept.disabled = false;
+    status.textContent = "Você chegou ao final. Agora pode marcar o aceite.";
+  }
+});
+
+accept.addEventListener("change", () => {
+  button.disabled = !reachedEnd || !accept.checked;
+});
+
+
+
+
+async function validateWalletPix() {
+  const holder = document.getElementById("walletPixHolder").value.trim();
+  const key = document.getElementById("walletPixKey").value.trim();
+  const confirmKey = document.getElementById("walletPixConfirm").value.trim();
+  const status = document.getElementById("walletPixStatus");
+  const token = localStorage.getItem("zucker_session");
+
+  if (!token) {
+    status.textContent = "Sessao nao encontrada. Entre novamente no painel.";
+    return;
+  }
+
+  if (!holder || !key || !confirmKey) {
+    status.textContent = "Preencha o nome do titular, a chave Pix e a confirmacao.";
+    return;
+  }
+
+  if (key !== confirmKey) {
+    status.textContent = "As chaves Pix nao conferem. Verifique e digite novamente.";
+    return;
+  }
+
+  status.textContent = "Salvando dados Pix com seguranca...";
+
+  try {
+    const response = await fetch("/api/wallet/pix", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        holder: holder,
+        pixKey: key,
+        confirmPixKey: confirmKey
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Nao foi possivel salvar os dados Pix.");
+    }
+
+    document.getElementById("walletPixKey").value = "";
+    document.getElementById("walletPixConfirm").value = "";
+    status.textContent = "Dados Pix salvos com seguranca! Chave cadastrada: " + data.pixKeyMasked;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+async function saveWalletSetting(storageKey, inputId, statusId) {
+  const input = document.getElementById(inputId);
+  const status = document.getElementById(statusId);
+  const value = input.value.trim().replace(/^\/+/, '');
+  const token = localStorage.getItem("zucker_session");
+
+  if (!value) {
+    status.textContent = 'Digite o nome do comando antes de salvar.';
+    return;
+  }
+  if (!token) {
+    status.textContent = 'Faca login novamente para salvar.';
+    return;
+  }
+
+  status.textContent = 'Salvando na sua conta...';
+  try {
+    const response = await fetch("/api/wallet/settings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ key: storageKey, value })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Nao foi possivel salvar.");
+    }
+    input.value = data.value || value;
+    localStorage.setItem(storageKey, input.value);
+    status.textContent = "SALVO NA SUA CONTA";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+async function loadWalletPix() {
+  const token = localStorage.getItem("zucker_session");
+  if (!token) return;
+  try {
+    const response = await fetch("/api/wallet/pix", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) return;
+
+    const holder = document.getElementById("walletPixHolder");
+    const status = document.getElementById("walletPixStatus");
+    if (holder && data.holder) holder.value = data.holder;
+    if (status) {
+      status.textContent = data.registered
+        ? "CHAVE PIX CADASTRADA: " + data.pixKeyMasked
+        : "Nenhuma chave Pix cadastrada.";
+    }
+  } catch (error) {
+    console.error("Erro ao carregar dados Pix:", error);
+  }
+}
+
+async function loadWalletSettings() {
+  const token = localStorage.getItem("zucker_session");
+  if (!token) return;
+  try {
+    const response = await fetch("/api/wallet/settings", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) return;
+
+    const fields = [
+      ["wallet_cmd_save_product", "walletSaveProduct", "walletSaveProductStatus"],
+      ["wallet_cmd_generate_charge", "walletShowProduct", "walletShowProductStatus"],
+      ["wallet_cmd_save_credentials", "walletSaveCredentials", "walletSaveCredentialsStatus"]
+    ];
+
+    fields.forEach(([key, inputId, statusId]) => {
+      const input = document.getElementById(inputId);
+      const status = document.getElementById(statusId);
+      const value = data.settings[key] || "";
+      if (input && value) input.value = value;
+      if (status && value) status.textContent = "SALVO NA SUA CONTA";
+    });
+  } catch (error) {
+    console.error("Erro ao carregar comandos:", error);
+  }
+}
+
+function showWalletTab(tab) {
+  const overview = document.getElementById("walletOverview");
+  const settings = document.getElementById("walletSettings");
+  const overviewTab = document.getElementById("walletOverviewTab");
+  const settingsTab = document.getElementById("walletSettingsTab");
+  const dashboard = document.getElementById("walletDashboard");
+
+  overview.style.display = tab === "overview" ? "block" : "none";
+  settings.style.display = tab === "settings" ? "block" : "none";
+
+  overviewTab.classList.toggle("active", tab === "overview");
+  settingsTab.classList.toggle("active", tab === "settings");
+  dashboard.classList.toggle("fire-mode", tab === "settings");
+}
+
+function showWalletDashboard() {
+  const termsPanel = document.querySelector(".panel");
+  const dashboard = document.getElementById("walletDashboard");
+  if (termsPanel) termsPanel.style.display = "none";
+  if (dashboard) dashboard.style.display = "block";
+  loadWalletPix();
+  loadWalletSettings();
+}
+
+(async()=>{
+  const savedToken = localStorage.getItem("zucker_session");
+  if (!savedToken) return;
+
+  try {
+    const response = await fetch("/api/wallet/terms/status", {
+      headers: { "Authorization": "Bearer " + savedToken }
+    });
+    const data = await response.json();
+
+    if (response.ok && data.success && data.accepted) {
+      showWalletDashboard();
+      status.textContent = "Você já aceitou os Termos de Usuário da versão 1.0.";
+      button.disabled = true;
+      button.textContent = "TERMOS JÁ ACEITOS";
+    }
+  } catch (error) {
+    console.error("Erro ao consultar aceite:", error);
+  }
+})();
+
+button.addEventListener("click", async () => {
+  const token = localStorage.getItem("zucker_session");
+
+  if (!token) {
+    status.textContent = "Sessão não encontrada. Entre novamente no painel.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Registrando seu aceite...";
+
+  try {
+    const response = await fetch("/api/wallet/terms/accept", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ version: "1.0" })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Não foi possível registrar o aceite.");
+    }
+
+    status.textContent = "Termos aceitos! Preparando sua carteira...";
+    showWalletDashboard();
+  } catch (error) {
+    status.textContent = error.message;
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
